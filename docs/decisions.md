@@ -23,6 +23,10 @@
 - 2026-12-26: Authored deployment guides for Render (backend) and Vercel (frontend) in docs/deployment.md.
 - 2026-12-26: Fixed frontend error handling so user is only signed out on HTTP 401; 404, 429, and 500 errors now render clear in-app error messages while keeping user signed in.
 - 2026-12-26: Upgraded fallback logic: logged explicit WARNING whenever fallback model is invoked, persisted model_used in database report rows and chat records, and surfaced model_used in the report response.
+- 2026-12-26: Created backend/github_collector.py implementing deterministic GitHub evidence collection capped at 8 non-fork repos with short stable IDs (E1, E2, ...).
+- 2026-12-26: Added 24-hour database caching for GitHub evidence in the audits table and linking in the evidence table.
+- 2026-12-26: Handled non-existent users, users with 0 public repos, API errors, and rate limit errors with informative reset times.
+
 
 
 
