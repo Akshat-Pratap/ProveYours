@@ -37,22 +37,44 @@ UNVERIFIABLE_RESUME = """
 Akshat Pratap - Senior Backend Engineer
 
 EXPERIENCE & METRICS:
-1. Software Engineering Intern at Stripe: Built internal payment webhook reconciliation pipelines for enterprise merchants.
-2. Backend Developer at Acme Fintech: Maintained distributed microservices and led a team of 6 engineers.
-3. Scaled Finova reconciliation throughput to 50,000 ledger transactions per day with 99.95% uptime.
-4. Achieved 94% automated unit test coverage across all internal repositories and reduced API p99 latency from 420ms to 38ms.
-5. Generated $120,000 in annualized infrastructure cost savings via query optimization.
-6. Served 15,000 monthly active users across internal financial dashboards.
+Software Engineering Intern at Stripe
+- Built internal payment webhook reconciliation pipelines for enterprise merchants.
+Backend Developer at Acme Fintech
+- Maintained distributed microservices and led a team of 6 engineers.
+- Scaled Finova reconciliation throughput to 50,000 ledger transactions per day with 99.95% uptime.
+- Achieved 94% automated unit test coverage across all internal repositories.
+- Reduced API p99 latency from 420ms to 38ms.
+- Generated $120,000 in annualized infrastructure cost savings via query optimization.
+- Served 15,000 monthly active users across internal financial dashboards.
 """
 
 
 def get_akshat_evidence():
-    # Try cached first, else live GitHub API
-    ev = db.get_cached_github_evidence("130fc761-9eea-4988-b379-56e7cb427ffa", "Akshat-Pratap")
-    if ev:
-        return ev
-    res = github_collector.collect_github_evidence("Akshat-Pratap")
-    return res.get("evidence", [])
+    # Try cached across any user first, else live GitHub API
+    client = db.get_db_client()
+    res = (
+        client.table("audits")
+        .select("*")
+        .eq("status", "github_evidence_cached")
+        .order("created_at", desc=True)
+        .limit(5)
+        .execute()
+    )
+    for row in (res.data or []):
+        meta = row.get("metadata", {})
+        if meta.get("github_username", "").lower() == "akshat-pratap" and meta.get("evidence"):
+            return meta["evidence"]
+
+    gh_res = github_collector.collect_github_evidence("Akshat-Pratap")
+    ev = gh_res.get("evidence", [])
+    if not ev:
+        err = gh_res.get("error") or gh_res.get("message") or "No evidence returned"
+        raise RuntimeError(f"Cannot run evaluation without GitHub evidence for Akshat-Pratap: {err}")
+    # Cache in DB if any user exists
+    users = client.table("users").select("id").limit(1).execute().data
+    if users:
+        db.cache_github_evidence(users[0]["id"], "Akshat-Pratap", ev)
+    return ev
 
 
 def count_questions_citing_evidence(questions, evidence):
@@ -104,6 +126,8 @@ def run():
 
     v2_q_total = 0
     v2_q_citing = 0
+    plans_by_suite = {}
+    audits_by_suite = {}
 
     for tag, resume_text in suites:
         print(f"\n--- Running suite: {tag} ---")
@@ -122,6 +146,8 @@ def run():
         if plan and plan_fin == "FinishReason.STOP":
             schema_valid += 1
 
+        audits_by_suite[tag] = audits
+        plans_by_suite[tag] = plan
         v2_q_total += len(plan)
         v2_q_citing += count_questions_citing_evidence(plan, evidence)
 
@@ -131,6 +157,26 @@ def run():
         per_audit_tokens.append({
             "suite": tag,
             "model": aud_model,
+            "calls": {
+                "extraction": {
+                    "model": ext_model,
+                    "input_tokens": ext_usage.get("input_tokens", 0),
+                    "output_tokens": ext_usage.get("output_tokens", 0),
+                    "total_tokens": ext_usage.get("total_tokens", 0),
+                },
+                "audit": {
+                    "model": aud_model,
+                    "input_tokens": aud_usage.get("input_tokens", 0),
+                    "output_tokens": aud_usage.get("output_tokens", 0),
+                    "total_tokens": aud_usage.get("total_tokens", 0),
+                },
+                "plan": {
+                    "model": plan_model,
+                    "input_tokens": plan_usage.get("input_tokens", 0),
+                    "output_tokens": plan_usage.get("output_tokens", 0),
+                    "total_tokens": plan_usage.get("total_tokens", 0),
+                },
+            },
             "input_tokens": in_tok,
             "output_tokens": out_tok,
             "total_tokens": tot_tok,
@@ -174,20 +220,63 @@ def run():
                 if verdict == "unverifiable":
                     unverifiable_marked += 1
 
-    # Compare against v1 baseline blueprint prompt on UNVERIFIABLE_RESUME (generic claims) and HONEST_RESUME
-    v1_bp_honest, _, _, v1_fin_h = ai.generate_resume_blueprint(HONEST_RESUME)
-    v1_bp_generic, _, _, v1_fin_g = ai.generate_resume_blueprint(UNVERIFIABLE_RESUME)
-    v1_lines_h = [line.strip() for line in v1_bp_honest.splitlines() if "?" in line]
-    v1_lines_g = [line.strip() for line in v1_bp_generic.splitlines() if "?" in line]
-    v1_citing_h = count_questions_citing_evidence(v1_lines_h, evidence)
-    v1_citing_g = count_questions_citing_evidence(v1_lines_g, evidence)
-    v1_total_q = len(v1_lines_h) + len(v1_lines_g)
-    v1_total_citing = v1_citing_h + v1_citing_g
+    # Measure full-session cost on the honest suite (audit + 6-question interview + report)
+    sample_answers = [
+        "Hi, I am ready to discuss Finova, venture-insight, and my portfolio.",
+        "In Finova, we separated deterministic double-entry ledger balancing from LLM classification so AI never mutates balances.",
+        "For venture-insight, we structured the pitch deck analyzer with JSON schemas and deterministic scoring rubrics.",
+        "In Akshat-Pratap.github.io, we used Next.js App Router with TypeScript strict mode and typed component props.",
+        "For backend testing in Finova, we wrote pytest suites covering matching rules, auth, and edge cases.",
+        "For backward compatibility in REST APIs, I version endpoints or add optional fields with Pydantic validation."
+    ]
+    honest_row = next(x for x in per_audit_tokens if x["suite"] == "honest")
+    honest_claims = [r for r in all_verdicts_rows if r["suite"] == "honest"]
+    # Re-fetch honest plan from a fresh plan call or reuse from suites: let's store plans in a dict during loop
+    turns = []
+    chat_in, chat_out = 0, 0
+    chat_model = ai.MODEL_NAME
+    chat_turn_calls = []
+    for idx_t, ans in enumerate(sample_answers, 1):
+        reply, cu, chat_model, _ = ai.generate_chat_reply("", turns, ans, interview_plan=plans_by_suite["honest"])
+        turns.append({"role": "user", "content": ans})
+        turns.append({"role": "model", "content": reply})
+        t_in = cu.get("input_tokens", 0)
+        t_out = cu.get("output_tokens", 0)
+        chat_in += t_in
+        chat_out += t_out
+        chat_turn_calls.append({
+            "turn": idx_t,
+            "model": chat_model,
+            "input_tokens": t_in,
+            "output_tokens": t_out,
+            "total_tokens": cu.get("total_tokens", t_in + t_out),
+            "cost_usd": ai.calculate_model_cost(chat_model, t_in, t_out),
+        })
 
-    avg_in = sum(x["input_tokens"] for x in per_audit_tokens) / len(per_audit_tokens)
-    avg_out = sum(x["output_tokens"] for x in per_audit_tokens) / len(per_audit_tokens)
-    avg_tot = sum(x["total_tokens"] for x in per_audit_tokens) / len(per_audit_tokens)
-    est_cost_usd = (avg_in * 0.075 / 1_000_000) + (avg_out * 0.30 / 1_000_000)
+    transcript = "\n\n".join([("Candidate: " if t["role"] == "user" else "Interviewer: ") + t["content"] for t in turns])
+    _, rep_u, rep_model, _ = ai.generate_interview_report(transcript, audits_by_suite["honest"], honest_claims)
+    rep_in = rep_u.get("input_tokens", 0)
+    rep_out = rep_u.get("output_tokens", 0)
+
+    avg_in = round(sum(x["input_tokens"] for x in per_audit_tokens) / len(per_audit_tokens))
+    avg_out = round(sum(x["output_tokens"] for x in per_audit_tokens) / len(per_audit_tokens))
+    avg_tot = round(sum(x["total_tokens"] for x in per_audit_tokens) / len(per_audit_tokens))
+
+    for x in per_audit_tokens:
+        x["cost_usd"] = ai.calculate_model_cost(x["model"], x["input_tokens"], x["output_tokens"])
+        for ck, cv in x["calls"].items():
+            cv["cost_usd"] = ai.calculate_model_cost(cv["model"], cv["input_tokens"], cv["output_tokens"])
+
+    known_audit_costs = [x["cost_usd"] for x in per_audit_tokens if isinstance(x["cost_usd"], (int, float))]
+    avg_audit_cost = round(sum(known_audit_costs) / len(known_audit_costs), 6) if len(known_audit_costs) == len(per_audit_tokens) else "unknown"
+
+    chat_cost = ai.calculate_model_cost(chat_model, chat_in, chat_out)
+    rep_cost = ai.calculate_model_cost(rep_model, rep_in, rep_out)
+    honest_audit_cost = honest_row["cost_usd"]
+    if all(isinstance(c, (int, float)) for c in [honest_audit_cost, chat_cost, rep_cost]):
+        full_session_cost = round(honest_audit_cost + chat_cost + rep_cost, 6)
+    else:
+        full_session_cost = "unknown"
 
     metrics = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -205,17 +294,43 @@ def run():
         "unverifiable_marked_share": unverifiable_marked / unverifiable_total if unverifiable_total else 0.0,
         "unverifiable_counts": f"{unverifiable_marked}/{unverifiable_total}",
         "per_audit_tokens": per_audit_tokens,
-        "avg_tokens_per_audit": {"input": round(avg_in), "output": round(avg_out), "total": round(avg_tot)},
-        "estimated_paid_tier_cost_per_audit_usd": round(est_cost_usd, 6),
+        "avg_tokens_per_audit": {"input": avg_in, "output": avg_out, "total": avg_tot},
+        "avg_cost_per_audit_usd": avg_audit_cost,
+        "full_session_tokens": {
+            "audit": {
+                "model": honest_row["model"],
+                "calls": honest_row["calls"],
+                "input": honest_row["input_tokens"],
+                "output": honest_row["output_tokens"],
+                "total": honest_row["total_tokens"],
+                "cost_usd": honest_audit_cost,
+            },
+            "interview_6_turns": {
+                "model": chat_model,
+                "turns": chat_turn_calls,
+                "input": chat_in,
+                "output": chat_out,
+                "total": chat_in + chat_out,
+                "cost_usd": chat_cost,
+            },
+            "report": {
+                "model": rep_model,
+                "input": rep_in,
+                "output": rep_out,
+                "total": rep_in + rep_out,
+                "cost_usd": rep_cost,
+            },
+            "total_input": honest_row["input_tokens"] + chat_in + rep_in,
+            "total_output": honest_row["output_tokens"] + chat_out + rep_out,
+            "total_tokens": honest_row["total_tokens"] + chat_in + chat_out + rep_in + rep_out,
+            "total_cost_usd": full_session_cost,
+        },
         "v2_questions_citing_repo_or_file_share": v2_q_citing / v2_q_total if v2_q_total else 0.0,
         "v2_questions_citing_counts": f"{v2_q_citing}/{v2_q_total}",
-        "v1_questions_citing_repo_or_file_share": v1_total_citing / v1_total_q if v1_total_q else 0.0,
-        "v1_questions_citing_counts": f"{v1_total_citing}/{v1_total_q}",
-        "v1_finish_reasons": [v1_fin_h, v1_fin_g],
     }
 
     with open("eval/results.json", "w", encoding="utf-8") as f:
-        json.dump({"metrics": metrics, "verdicts": all_verdicts_rows, "v1_blueprint_honest": v1_bp_honest, "v1_blueprint_generic": v1_bp_generic}, f, indent=2)
+        json.dump({"metrics": metrics, "verdicts": all_verdicts_rows}, f, indent=2)
 
     table_lines = [
         "# Claim Verdicts for Manual Verification (`Akshat-Pratap`)",

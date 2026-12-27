@@ -1,8 +1,8 @@
 import os
+import re
 import json
-
 import logging
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Optional, List, Dict, Any, Tuple, Union
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
@@ -20,6 +20,34 @@ FALLBACK_MODEL = os.getenv("FALLBACK_MODEL", "gemini-2.5-flash").strip()
 if FALLBACK_MODEL == "gemini-2.5-flash":
     # Ensure fallback points to active flash model if 2.5-flash is sunset
     FALLBACK_MODEL = "gemini-3.5-flash-lite"
+
+
+PRICING_PATH = os.path.join(os.path.dirname(__file__), "pricing.json")
+
+
+def load_pricing_config() -> Dict[str, Any]:
+    if not os.path.exists(PRICING_PATH):
+        return {"models": {}}
+    with open(PRICING_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def calculate_model_cost(model_name: str, input_tokens: int, output_tokens: int) -> Union[float, str]:
+    """
+    Compute USD cost using backend/pricing.json.
+    Returns rounded float USD if model pricing is known, otherwise 'unknown' (never 0).
+    """
+    cfg = load_pricing_config()
+    model_info = cfg.get("models", {}).get(model_name)
+    if not model_info:
+        return "unknown"
+    in_price = model_info.get("input_per_1m_usd")
+    out_price = model_info.get("output_per_1m_usd")
+    if in_price is None or out_price is None:
+        return "unknown"
+    cost = (input_tokens * float(in_price) / 1_000_000.0) + (output_tokens * float(out_price) / 1_000_000.0)
+    return round(cost, 6)
+
 
 
 _client: Optional[genai.Client] = None
@@ -335,7 +363,8 @@ def extract_resume_claims(resume_text: str) -> Tuple[List[Dict[str, Any]], int, 
         f"2. DO NOT extract contact details (email, phone number, physical address, social links).\n"
         f"3. source_snippet MUST be an EXACT, literal substring copied word-for-word from the resume text.\n"
         f"4. Assign stable IDs: C1, C2, C3, etc.\n"
-        f"5. claim_type MUST be one of: 'skill', 'project', 'achievement', 'metric', 'experience'.\n\n"
+        f"5. claim_type MUST be one of: 'skill', 'project', 'achievement', 'metric', 'experience'.\n"
+        f"6. PRESERVE EMPLOYER / ORGANISATION CONTEXT: If a bullet or sub-bullet falls under an employer, company, client, or organisation, ALWAYS keep that employer or organisation name directly inside claim_text (e.g., 'Built internal payment webhook reconciliation pipelines for enterprise merchants at Stripe'). NEVER strip parent organisation context.\n\n"
         f"RESUME TEXT:\n{resume_text}"
     )
 
@@ -433,7 +462,8 @@ def audit_claims_against_evidence(
         f"1. evidence_ids MUST ONLY contain IDs from {sorted(list(valid_eids))}. NEVER invent an ID.\n"
         f"2. Every 'supported' or 'partial' verdict MUST list at least one valid evidence ID.\n"
         f"3. Metrics and employment claims without public artifacts MUST be 'unverifiable'.\n"
-        f"4. Provide a 1-to-2 sentence factual rationale grounded strictly in what the evidence shows.\n\n"
+        f"4. EMPLOYER-SCOPED CLAIMS: Any claim scoped to an employer, company, or organisation (e.g. 'at Stripe', 'at Acme Fintech') MUST be marked 'unverifiable' UNLESS the collected public GitHub evidence (repo name, description, or README) explicitly names that exact employer or organisation.\n"
+        f"5. Provide a 1-to-2 sentence factual rationale grounded strictly in what the evidence shows.\n\n"
         f"COLLECTED GITHUB EVIDENCE:\n{evidence_block}\n\n"
         f"CANDIDATE CLAIMS TO AUDIT:\n{claims_block}"
     )
@@ -494,6 +524,35 @@ def audit_claims_against_evidence(
                     v = "unverifiable"
                     item_dict["evidence_ids"] = []
                     item_dict["rationale"] = "Specific numerical metric claims cannot be definitively verified from public GitHub repo metadata alone."
+
+                # Employer-scoped claim validator: must be unverifiable unless cited evidence explicitly names that employer/org
+                if claim_obj and v in ("supported", "partial"):
+                    ct = claim_obj.get("claim_text", "")
+                    non_org_terms = {
+                        "python", "javascript", "typescript", "rust", "go", "java", "c++", "react", "next.js",
+                        "fastapi", "django", "flask", "postgresql", "postgres", "redis", "docker", "kubernetes",
+                        "github", "git", "solana", "llvm", "swift", "swiftui", "haskell", "sql", "ai", "ml", "llm"
+                    }
+                    org_matches = re.findall(
+                        r"\b(?:at|with)\s+([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z][A-Za-z0-9.&-]*)?)",
+                        ct,
+                    )
+                    orgs_to_check = [o.strip(".,;:") for o in org_matches if o.lower() not in non_org_terms]
+                    if orgs_to_check:
+                        ev_map = {e["id"]: e for e in evidence}
+                        cited_blob = " ".join(
+                            f"{ev_map[eid].get('repo_name', '')} {ev_map[eid].get('full_name', '')} "
+                            f"{ev_map[eid].get('description', '')} {ev_map[eid].get('readme_excerpt', '')}"
+                            for eid in item_dict["evidence_ids"] if eid in ev_map
+                        ).lower()
+                        missing_orgs = [o for o in orgs_to_check if o.lower() not in cited_blob]
+                        if missing_orgs:
+                            v = "unverifiable"
+                            item_dict["evidence_ids"] = []
+                            item_dict["rationale"] = (
+                                f"Employer-scoped claim involving {', '.join(missing_orgs)} is unverifiable because "
+                                f"none of the collected public GitHub repositories explicitly name that employer or organisation."
+                            )
 
                 item_dict["verdict"] = v
                 audited_by_id[item_dict["claim_id"]] = item_dict

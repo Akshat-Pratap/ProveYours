@@ -38,6 +38,10 @@
 - 2026-12-26: Verified full Step E flow in headless Chromium Playwright against live backend/Supabase/Gemini with 0 failed requests and 0 console errors.
 - 2026-12-27: Added eval/ evaluation suite (run_eval.py, verdicts_table.md, results.json, report.md) benchmarking 23 claims across honest, planted-false, and unverifiable resumes against Akshat-Pratap's GitHub repos.
 - 2026-12-27: Raised generate_resume_blueprint max_output_tokens from 1000 to 1800 after eval caught v1 blueprint truncation at MAX_TOKENS.
+- 2026-12-27: Added backend/pricing.json ($1.50/1M input, $7.50/1M output incl. thinking for gemini-4-hydrogen; null/unknown for unpriced models) and recomputed audit ($0.035982 avg) and full-session ($0.073546) costs.
+- 2026-12-27: Preserved parent employer/organisation context in extract_resume_claims and enforced employer-scoped unverifiable validation in audit_claims_against_evidence (unverifiable suite improved from 9/10 to 9/9).
+- 2026-12-27: Replaced apples-to-oranges v1 vs v2 repo citation percentage with qualitative comparison and added synthetic-resume disclosure in eval/report.md.
+
 
 
 - 2026-12-26: Created backend/.env template and synchronized .env.example with SUPABASE_URL, SUPABASE_SERVICE_KEY, JWT_SECRET, GEMINI_API_KEY, MODEL_NAME, ALLOWED_ORIGINS, and GITHUB_TOKEN.

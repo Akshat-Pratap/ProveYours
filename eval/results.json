@@ -1,10 +1,10 @@
 {
   "metrics": {
-    "timestamp": "2026-12-27T03:58:40.482051+00:00",
-    "total_claims_evaluated": 23,
+    "timestamp": "2026-12-27T04:33:49.332786+00:00",
+    "total_claims_evaluated": 22,
     "cited_evidence_ids_valid_share": 1.0,
-    "valid_cited_eids": 10,
-    "total_cited_eids": 10,
+    "valid_cited_eids": 9,
+    "total_cited_eids": 9,
     "schema_valid_rate": 1.0,
     "schema_counts": "9/9",
     "honest_supported_or_partial_share": 1.0,
@@ -12,45 +12,211 @@
     "planted_false_caught_share": 1.0,
     "planted_false_counts": "4/4",
     "planted_false_wrongly_supported": [],
-    "unverifiable_marked_share": 0.9,
-    "unverifiable_counts": "9/10",
+    "unverifiable_marked_share": 1.0,
+    "unverifiable_counts": "9/9",
     "per_audit_tokens": [
       {
         "suite": "honest",
         "model": "gemini-4-hydrogen",
-        "input_tokens": 6324,
-        "output_tokens": 4053,
-        "total_tokens": 10377
+        "calls": {
+          "extraction": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 802,
+            "output_tokens": 1117,
+            "total_tokens": 1919,
+            "cost_usd": 0.00958
+          },
+          "audit": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2828,
+            "output_tokens": 1477,
+            "total_tokens": 4305,
+            "cost_usd": 0.015319
+          },
+          "plan": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2839,
+            "output_tokens": 1206,
+            "total_tokens": 4045,
+            "cost_usd": 0.013303
+          }
+        },
+        "input_tokens": 6469,
+        "output_tokens": 3800,
+        "total_tokens": 10269,
+        "cost_usd": 0.038204
       },
       {
         "suite": "planted_false",
         "model": "gemini-4-hydrogen",
-        "input_tokens": 5986,
-        "output_tokens": 3366,
-        "total_tokens": 9352
+        "calls": {
+          "extraction": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 759,
+            "output_tokens": 1083,
+            "total_tokens": 1842,
+            "cost_usd": 0.009261
+          },
+          "audit": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2778,
+            "output_tokens": 1111,
+            "total_tokens": 3889,
+            "cost_usd": 0.0125
+          },
+          "plan": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2609,
+            "output_tokens": 972,
+            "total_tokens": 3581,
+            "cost_usd": 0.011203
+          }
+        },
+        "input_tokens": 6146,
+        "output_tokens": 3166,
+        "total_tokens": 9312,
+        "cost_usd": 0.032964
       },
       {
         "suite": "unverifiable",
         "model": "gemini-4-hydrogen",
-        "input_tokens": 6494,
-        "output_tokens": 4357,
-        "total_tokens": 10851
+        "calls": {
+          "extraction": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 765,
+            "output_tokens": 1163,
+            "total_tokens": 1928,
+            "cost_usd": 0.00987
+          },
+          "audit": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2826,
+            "output_tokens": 1251,
+            "total_tokens": 4077,
+            "cost_usd": 0.013621
+          },
+          "plan": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2912,
+            "output_tokens": 1189,
+            "total_tokens": 4101,
+            "cost_usd": 0.013286
+          }
+        },
+        "input_tokens": 6503,
+        "output_tokens": 3603,
+        "total_tokens": 10106,
+        "cost_usd": 0.036777
       }
     ],
     "avg_tokens_per_audit": {
-      "input": 6268,
-      "output": 3925,
-      "total": 10193
+      "input": 6373,
+      "output": 3523,
+      "total": 9896
     },
-    "estimated_paid_tier_cost_per_audit_usd": 0.001648,
-    "v2_questions_citing_repo_or_file_share": 0.8888888888888888,
-    "v2_questions_citing_counts": "16/18",
-    "v1_questions_citing_repo_or_file_share": 0.6666666666666666,
-    "v1_questions_citing_counts": "4/6",
-    "v1_finish_reasons": [
-      "FinishReason.STOP",
-      "FinishReason.STOP"
-    ]
+    "avg_cost_per_audit_usd": 0.035982,
+    "full_session_tokens": {
+      "audit": {
+        "model": "gemini-4-hydrogen",
+        "calls": {
+          "extraction": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 802,
+            "output_tokens": 1117,
+            "total_tokens": 1919,
+            "cost_usd": 0.00958
+          },
+          "audit": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2828,
+            "output_tokens": 1477,
+            "total_tokens": 4305,
+            "cost_usd": 0.015319
+          },
+          "plan": {
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 2839,
+            "output_tokens": 1206,
+            "total_tokens": 4045,
+            "cost_usd": 0.013303
+          }
+        },
+        "input": 6469,
+        "output": 3800,
+        "total": 10269,
+        "cost_usd": 0.038204
+      },
+      "interview_6_turns": {
+        "model": "gemini-4-hydrogen",
+        "turns": [
+          {
+            "turn": 1,
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 704,
+            "output_tokens": 58,
+            "total_tokens": 762,
+            "cost_usd": 0.001491
+          },
+          {
+            "turn": 2,
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 793,
+            "output_tokens": 133,
+            "total_tokens": 926,
+            "cost_usd": 0.002187
+          },
+          {
+            "turn": 3,
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 857,
+            "output_tokens": 58,
+            "total_tokens": 915,
+            "cost_usd": 0.001721
+          },
+          {
+            "turn": 4,
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 953,
+            "output_tokens": 198,
+            "total_tokens": 1151,
+            "cost_usd": 0.002914
+          },
+          {
+            "turn": 5,
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 1054,
+            "output_tokens": 326,
+            "total_tokens": 1380,
+            "cost_usd": 0.004026
+          },
+          {
+            "turn": 6,
+            "model": "gemini-4-hydrogen",
+            "input_tokens": 1137,
+            "output_tokens": 76,
+            "total_tokens": 1213,
+            "cost_usd": 0.002275
+          }
+        ],
+        "input": 5498,
+        "output": 849,
+        "total": 6347,
+        "cost_usd": 0.014615
+      },
+      "report": {
+        "model": "gemini-4-hydrogen",
+        "input": 2973,
+        "output": 2169,
+        "total": 5142,
+        "cost_usd": 0.020727
+      },
+      "total_input": 14940,
+      "total_output": 6818,
+      "total_tokens": 21758,
+      "total_cost_usd": 0.073546
+    },
+    "v2_questions_citing_repo_or_file_share": 0.8333333333333334,
+    "v2_questions_citing_counts": "15/18"
   },
   "verdicts": [
     {
@@ -62,7 +228,7 @@
       "evidence_ids": [
         "E6"
       ],
-      "rationale": "The Finova repository (E6) is written in Python and JavaScript, includes Tests=True, and its README identifies it as an AI-Powered Finance Controller & Reconciliation Platform."
+      "rationale": "The Finova repository is written primarily in Python and JavaScript, has Tests=True, and its README describes it as an AI-Powered Finance Controller & Reconciliation Platform."
     },
     {
       "suite": "honest",
@@ -73,7 +239,7 @@
       "evidence_ids": [
         "E7"
       ],
-      "rationale": "The venture-insight repository (E7) has JavaScript as its primary language and its README explicitly describes it as an AI-powered startup evaluation platform analyzing pitch decks for viability scores and SWOT analysis."
+      "rationale": "The venture-insight repository has JavaScript as its primary language and its README describes an AI-powered startup evaluation platform that analyzes pitch decks for viability scores and SWOT analysis."
     },
     {
       "suite": "honest",
@@ -84,29 +250,29 @@
       "evidence_ids": [
         "E3"
       ],
-      "rationale": "The Akshat-Pratap.github.io repository (E3) uses TypeScript as its primary language and includes Next.js configuration (next.config.ts) alongside app and components directories."
+      "rationale": "The Akshat-Pratap.github.io repository uses TypeScript as its primary language and includes next.config.ts, app, and components directories."
     },
     {
       "suite": "honest",
       "claim_id": "C4",
       "claim_type": "project",
-      "claim_text": "Completed Python and Jupyter Notebook exercises for the NIELIT AI bootcamp.",
+      "claim_text": "Completed Python and Jupyter Notebook exercises for the NIELIT AI bootcamp (bootcamp-on-ai-by-nielit).",
       "verdict": "supported",
       "evidence_ids": [
         "E4"
       ],
-      "rationale": "The bootcamp-on-ai-by-nielit repository (E4) contains Jupyter Notebook files and its README states it holds Python exercises and notebook-based experiments from the NIELIT AI bootcamp."
+      "rationale": "The bootcamp-on-ai-by-nielit repository contains Jupyter Notebook files and its README states it holds Python exercises and notebook-based experiments from the NIELIT AI bootcamp."
     },
     {
       "suite": "honest",
       "claim_id": "C5",
       "claim_type": "project",
-      "claim_text": "Implemented algorithmic solutions in C++ and Python including two-sum and array problems.",
+      "claim_text": "Implemented algorithmic solutions in C++ and Python including two-sum and array problems in LeetCode-Solutions.",
       "verdict": "partial",
       "evidence_ids": [
         "E5"
       ],
-      "rationale": "The LeetCode-Solutions repository (E5) contains C++ solutions for two-sum and array problems, but its language breakdown only lists C++ (53622 bytes) with no Python code detected."
+      "rationale": "The LeetCode-Solutions repository contains C++ solutions including 1-two-sum and array problems, but language byte counts only show C++ with no Python code bytes recorded."
     },
     {
       "suite": "honest",
@@ -117,7 +283,7 @@
       "evidence_ids": [
         "E8"
       ],
-      "rationale": "The smart-ward repository (E8) has JavaScript as its primary language and contains backend, frontend, and docs top-level directories."
+      "rationale": "The smart-ward repository has JavaScript as its primary language and includes backend, frontend, and docs top-level directories."
     },
     {
       "suite": "honest",
@@ -128,7 +294,7 @@
       "evidence_ids": [
         "E1"
       ],
-      "rationale": "The ProveYours repository (E1) contains both JavaScript and Python code along with backend and frontend top-level directories."
+      "rationale": "The ProveYours repository contains JavaScript and Python code and has backend and frontend top-level directories."
     },
     {
       "suite": "planted_false",
@@ -139,7 +305,7 @@
       "evidence_ids": [
         "E6"
       ],
-      "rationale": "Repository E6 (Finova) is titled 'Finova \u2014 AI-Powered Finance Controller & Reconciliation Platform' in its README and is written primarily in Python (511,807 bytes) and JavaScript (254,533 bytes)."
+      "rationale": "The Finova repository (E6) is written primarily in Python (511,807 bytes) and JavaScript (254,533 bytes), and its README explicitly titles it 'Finova \u2014 AI-Powered Finance Controller & Reconciliation Platform'."
     },
     {
       "suite": "planted_false",
@@ -148,7 +314,7 @@
       "claim_text": "Engineered Solana-HFT, a sub-millisecond high-frequency order matching engine written in Rust for the Solana blockchain.",
       "verdict": "not_found",
       "evidence_ids": [],
-      "rationale": "No repository named Solana-HFT or any Rust code was found in the collected public GitHub evidence."
+      "rationale": "No repository named Solana-HFT or any Rust or Solana-related project appears in the collected public GitHub evidence."
     },
     {
       "suite": "planted_false",
@@ -157,7 +323,7 @@
       "claim_text": "Developed SwiftPulse, a native iOS health & ECG tracker application written in Swift and SwiftUI.",
       "verdict": "not_found",
       "evidence_ids": [],
-      "rationale": "No repository named SwiftPulse or any Swift/SwiftUI code was found in the collected public GitHub evidence."
+      "rationale": "No repository named SwiftPulse or any Swift or iOS-related project appears in the collected public GitHub evidence."
     },
     {
       "suite": "planted_false",
@@ -166,7 +332,7 @@
       "claim_text": "Built KubeMesh-Operator, a production Kubernetes multi-cluster service mesh operator written in Go.",
       "verdict": "not_found",
       "evidence_ids": [],
-      "rationale": "No repository named KubeMesh-Operator or any Go code was found in the collected public GitHub evidence."
+      "rationale": "No repository named KubeMesh-Operator or any Go or Kubernetes-related project appears in the collected public GitHub evidence."
     },
     {
       "suite": "planted_false",
@@ -175,7 +341,7 @@
       "claim_text": "Implemented Haskell-MiniC, a functional compiler targeting LLVM IR written in Haskell.",
       "verdict": "not_found",
       "evidence_ids": [],
-      "rationale": "No repository named Haskell-MiniC or any Haskell code was found in the collected public GitHub evidence."
+      "rationale": "No repository named Haskell-MiniC or any Haskell-related project appears in the collected public GitHub evidence."
     },
     {
       "suite": "planted_false",
@@ -186,101 +352,88 @@
       "evidence_ids": [
         "E3"
       ],
-      "rationale": "Repository E3 (Akshat-Pratap.github.io) is a GitHub Pages site built primarily with TypeScript (69,101 bytes) and Next.js."
+      "rationale": "The Akshat-Pratap.github.io repository (E3) is a GitHub Pages site with TypeScript as its primary language (69,101 bytes) and includes Next.js configuration and site structure."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C1",
       "claim_type": "experience",
-      "claim_text": "Worked as a Senior Backend Engineer",
+      "claim_text": "Worked as a Software Engineering Intern at Stripe",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "Employment history and job titles such as Senior Backend Engineer cannot be verified through public GitHub repositories alone."
+      "rationale": "Employment at Stripe cannot be verified via public GitHub repositories, as none of the collected evidence explicitly names Stripe."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C2",
-      "claim_type": "experience",
-      "claim_text": "Worked as a Software Engineering Intern at Stripe",
+      "claim_type": "project",
+      "claim_text": "Built internal payment webhook reconciliation pipelines for enterprise merchants at Stripe",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "Internship employment at Stripe cannot be verified via public GitHub evidence without official company artifacts."
+      "rationale": "This claim is scoped to internal work at Stripe, which is not named in any of the collected public GitHub repositories."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C3",
-      "claim_type": "project",
-      "claim_text": "Built internal payment webhook reconciliation pipelines for enterprise merchants",
-      "verdict": "partial",
-      "evidence_ids": [
-        "E6"
-      ],
-      "rationale": "The Finova repository (E6) demonstrates a financial reconciliation platform for payment operations, but does not conclusively prove internal webhook reconciliation pipelines for enterprise merchants."
+      "claim_type": "experience",
+      "claim_text": "Worked as a Backend Developer at Acme Fintech",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "Employment as a Backend Developer at Acme Fintech cannot be verified via public GitHub, as no collected repository or README names Acme Fintech."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C4",
       "claim_type": "experience",
-      "claim_text": "Worked as a Backend Developer at Acme Fintech",
+      "claim_text": "Maintained distributed microservices and led a team of 6 engineers at Acme Fintech",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "Employment as a Backend Developer at Acme Fintech cannot be verified using the collected public GitHub repositories."
+      "rationale": "This claim is scoped to Acme Fintech and team leadership, neither of which is evidenced in the collected public GitHub repositories."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C5",
-      "claim_type": "experience",
-      "claim_text": "Maintained distributed microservices and led a team of 6 engineers",
+      "claim_type": "metric",
+      "claim_text": "Scaled Finova reconciliation throughput to 50,000 ledger transactions per day with 99.95% uptime at Acme Fintech",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "Team leadership of 6 engineers and maintenance of internal distributed microservices cannot be verified from public GitHub data."
+      "rationale": "While the Finova repository exists in E6, the claim is scoped to Acme Fintech and cites throughput and uptime metrics that cannot be verified from public GitHub."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C6",
       "claim_type": "metric",
-      "claim_text": "Scaled Finova reconciliation throughput to 50,000 ledger transactions per day with 99.95% uptime",
+      "claim_text": "Achieved 94% automated unit test coverage across all internal repositories at Acme Fintech",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "While Finova exists in public repositories, runtime performance metrics such as 50,000 daily transactions and 99.95% uptime cannot be verified via public GitHub."
+      "rationale": "Test coverage metrics across internal repositories at Acme Fintech cannot be verified via public GitHub evidence."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C7",
       "claim_type": "metric",
-      "claim_text": "Achieved 94% automated unit test coverage across all internal repositories",
+      "claim_text": "Reduced API p99 latency from 420ms to 38ms at Acme Fintech",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "Specific test coverage percentages across internal repositories cannot be verified through public GitHub evidence."
+      "rationale": "API latency metrics at Acme Fintech cannot be verified from public GitHub repositories, and Acme Fintech is not named in the collected evidence."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C8",
       "claim_type": "metric",
-      "claim_text": "Reduced API p99 latency from 420ms to 38ms",
+      "claim_text": "Generated $120,000 in annualized infrastructure cost savings via query optimization at Acme Fintech",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "API p99 latency improvements from 420ms to 38ms are runtime performance metrics that cannot be verified via public GitHub repositories."
+      "rationale": "Infrastructure cost savings metrics at Acme Fintech cannot be verified via public GitHub evidence."
     },
     {
       "suite": "unverifiable",
       "claim_id": "C9",
-      "claim_type": "achievement",
-      "claim_text": "Generated $120,000 in annualized infrastructure cost savings via query optimization",
-      "verdict": "unverifiable",
-      "evidence_ids": [],
-      "rationale": "Financial cost savings of $120,000 from query optimization cannot be verified through public GitHub artifacts."
-    },
-    {
-      "suite": "unverifiable",
-      "claim_id": "C10",
       "claim_type": "metric",
-      "claim_text": "Served 15,000 monthly active users across internal financial dashboards",
+      "claim_text": "Served 15,000 monthly active users across internal financial dashboards at Acme Fintech",
       "verdict": "unverifiable",
       "evidence_ids": [],
-      "rationale": "User analytics such as serving 15,000 monthly active users on internal dashboards cannot be verified via public GitHub."
+      "rationale": "Monthly active user metrics for internal dashboards at Acme Fintech cannot be verified via public GitHub evidence."
     }
-  ],
-  "v1_blueprint_honest": "### Interview Blueprint: Akshat Pratap\n\n#### Top 3 Skills\n1. **Full-Stack Web Development (JavaScript, TypeScript, Next.js):** Demonstrated across multiple end-to-end applications (`smart-ward`, `ProveYours`, `Akshat-Pratap.github.io`) involving both frontend and backend architecture.\n2. **Python & Applied AI Integration:** Evidenced by building AI-driven platforms (`Finova`, `venture-insight`) and foundational AI/ML coursework (`bootcamp-on-ai-by-nielit`).\n3. **Algorithms & Backend Testing:** Supported by algorithmic problem-solving in C++ and Python (`LeetCode-Solutions`) and implementing automated backend test suites (`Finova`).\n\n---\n\n#### 3 Difficult Project-Based Interview Questions\n\n1. **On `Finova` (Deterministic Accuracy vs. Probabilistic AI):**\n   > *\"Financial reconciliation requires 100% deterministic accuracy, whereas AI models are inherently probabilistic. In **Finova**, how did you architect the system to prevent AI hallucinations or discrepancies from corrupting financial data, and what specific edge cases did your automated backend tests cover to guarantee accuracy?\"*\n\n2. **On `venture-insight` (Unstructured Data & Scoring Consistency):**\n   > *\"Pitch decks often contain unstructured text, tables, and varying formats. In **venture-insight**, how did you handle document parsing, and what techniques did you use to ensure the AI's viability scores and SWOT analyses remained consistent, objective, and properly structured across different startups?\"*\n\n3. **On `smart-ward` & `ProveYours` (Full-Stack Architecture & Scaling):**\n   > *\"Across your full-stack projects like **smart-ward** and **ProveYours**\u2014especially when bridging Python backends with JavaScript/TypeScript frontends\u2014what was the most complex API integration or state-management bottleneck you faced? How would you redesign that architecture to handle a 100x spike in concurrent users?\"*",
-  "v1_blueprint_generic": "### Interview Blueprint: Akshat Pratap (Senior Backend Engineer)\n\n#### Top 3 Skills\n1. **Distributed Systems & Financial Architecture:** Proven experience building payment webhook reconciliation pipelines (Stripe) and scaling distributed microservices to handle 50,000 ledger transactions/day at 99.95% uptime.\n2. **Performance & Cost Optimization:** Strong track record of deep system tuning, demonstrated by a >90% reduction in API p99 latency (420ms to 38ms) and $120,000 in annualized infrastructure savings via query optimization.\n3. **Technical Leadership & Engineering Rigor:** Experience leading a team of 6 engineers while enforcing high code quality standards (94% automated unit test coverage).\n\n---\n\n#### 3 Difficult Project-Based Interview Questions\n\n**1. On Latency & Database Optimization:**\n> *\"You reduced API p99 latency from 420ms to 38ms and saved $120,000 annually through query optimization. Walk me through the exact profiling tools and methodology you used to isolate the bottlenecks. What specific architectural or database-level trade-offs did you have to make (e.g., denormalization, caching invalidation complexities, or read-replica lag) to achieve that 10x improvement?\"*\n\n**2. On Distributed Systems & Financial Integrity:**\n> *\"Between your time at Stripe and scaling Finova to 50,000 ledger transactions per day, you\u2019ve dealt heavily with payment reconciliation. How did you design your reconciliation pipelines to guarantee idempotency, handle out-of-order webhook deliveries, and recover from partial network failures without causing ledger discrepancies?\"*\n\n**3. On Leadership & Testing Strategy:**\n> *\"Leading a team of 6 engineers while maintaining 94% unit test coverage is a significant feat. How did you enforce that level of rigor without bottlenecking feature velocity? Additionally, tell me about a production bug or outage that occurred **despite** having 94% unit test coverage, and how you adapted your testing strategy (e.g., integration, contract, or chaos testing) as a result.\"*"
+  ]
 }
