@@ -33,4 +33,8 @@
 - 2026-12-26: Built sequential auditor pipeline in backend/auditor.py orchestrating claim extraction, 24h cached GitHub evidence collection, auditing, 6-question interview plan generation, and resume-only fallback labeling claims unverified.
 - 2026-12-26: Updated /api/chat and /api/analyze_interview to use the stored 6-question interview plan (citing real repo/file names) and generate grounded scorecards with claims_summary.
 - 2026-12-26: Added GET /api/audit/latest and updated format_user_response to return latest_audit for persistent frontend rendering.
+- 2026-12-26: Added verification UI to Dashboard (GitHub username field, own-account checkbox, audit progress state, expandable Claims-vs-Evidence table with GitHub links, disclaimer note, and unverified resume-only fallback).
+- 2026-12-26: Added Claims Audit & Interview Findings summary table to AnalyticsPage detailed scorecard view.
+- 2026-12-26: Verified full Step E flow in headless Chromium Playwright against live backend/Supabase/Gemini with 0 failed requests and 0 console errors.
+
 - 2026-12-26: Created backend/.env template and synchronized .env.example with SUPABASE_URL, SUPABASE_SERVICE_KEY, JWT_SECRET, GEMINI_API_KEY, MODEL_NAME, ALLOWED_ORIGINS, and GITHUB_TOKEN.
