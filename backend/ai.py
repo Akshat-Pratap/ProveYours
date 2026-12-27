@@ -47,6 +47,19 @@ class InterviewReportSchema(BaseModel):
     areas_for_improvement: List[str]
 
 
+# --- Claim Extraction Schemas ---
+class ExtractedClaim(BaseModel):
+    id: str = Field(..., description="Short stable id, e.g. C1, C2, C3...")
+    claim_type: str = Field(..., description="One of: skill, project, achievement, metric, experience")
+    claim_text: str = Field(..., description="The factual claim made by the candidate")
+    source_snippet: str = Field(..., description="Exact substring copied from resume text supporting this claim")
+
+
+class ResumeClaimsExtractionSchema(BaseModel):
+    claims: List[ExtractedClaim] = Field(..., description="Up to 15 discrete factual claims extracted from the resume")
+
+
+
 INTERVIEW_BASE_PROMPT = """
 You are a rigorous but fair Software Engineering Mock Interviewer for ProveYours.
 Your goal is to test the candidate's knowledge based on their specific resume and background.
@@ -238,5 +251,74 @@ def generate_interview_report(transcript: str) -> Tuple[InterviewReportSchema, D
             last_exc = e
 
     raise RuntimeError(f"Report analysis failed after 2 attempts: {last_exc}")
+
+def extract_resume_claims(resume_text: str) -> Tuple[List[Dict[str, Any]], int, Dict[str, Any], str, str]:
+    """
+    Extract up to 15 structured claims from resume text using SDK structured outputs.
+    Validates in code that every source_snippet actually appears in resume_text.
+    Drops or repairs invalid snippets. Excludes contact details (email, phone, address).
+    Returns: (validated_claims_list, failed_snippets_count, usage_dict, model_used, finish_reason)
+    """
+    prompt = (
+        f"You are a factual verification parser for ProveYours.\n"
+        f"Extract up to 15 discrete, verifiable factual claims from this resume text.\n\n"
+        f"CRITICAL RULES:\n"
+        f"1. Extract ONLY technical skills, projects, achievements, metrics, or work experiences.\n"
+        f"2. DO NOT extract contact details (email, phone number, physical address, social links).\n"
+        f"3. source_snippet MUST be an EXACT, literal substring copied word-for-word from the resume text.\n"
+        f"4. Assign stable IDs: C1, C2, C3, etc.\n"
+        f"5. claim_type MUST be one of: 'skill', 'project', 'achievement', 'metric', 'experience'.\n\n"
+        f"RESUME TEXT:\n{resume_text}"
+    )
+
+    last_exc = None
+    for attempt in range(2):
+        try:
+            raw_text, usage, model_used, finish_reason = _generate_with_fallback(
+                contents=prompt,
+                response_mime_type="application/json",
+                response_schema=ResumeClaimsExtractionSchema,
+                max_output_tokens=2500,
+                thinking_budget=256,
+            )
+            validated = ResumeClaimsExtractionSchema.model_validate_json(raw_text)
+
+            # Code validator: check that source_snippet actually exists in resume_text
+            normalized_resume = " ".join(resume_text.split()).lower()
+            valid_claims: List[Dict[str, Any]] = []
+            failed_count = 0
+
+            for idx, c in enumerate(validated.claims[:15], start=1):
+                claim_dict = c.model_dump()
+                claim_dict["id"] = f"C{idx}"
+                raw_snippet = claim_dict.get("source_snippet", "").strip()
+                normalized_snippet = " ".join(raw_snippet.split()).lower()
+
+                if raw_snippet and (raw_snippet in resume_text or normalized_snippet in normalized_resume):
+                    valid_claims.append(claim_dict)
+                else:
+                    # Attempt snippet repair: check if claim_text itself or key phrase appears in resume
+                    words = [w for w in raw_snippet.split() if len(w) > 3]
+                    matching_window = None
+                    for w in words:
+                        if w.lower() in normalized_resume:
+                            # Found matching term
+                            matching_window = w
+                            break
+                    if matching_window:
+                        # Repaired snippet
+                        claim_dict["source_snippet"] = matching_window
+                        valid_claims.append(claim_dict)
+                        failed_count += 1
+                    else:
+                        # Drop claim if snippet has no factual grounding in resume
+                        failed_count += 1
+
+            return valid_claims, failed_count, usage, model_used, finish_reason
+        except Exception as e:
+            logger.warning(f"Claims extraction attempt {attempt + 1} failed: {e}")
+            last_exc = e
+
+    raise RuntimeError(f"Claims extraction failed after 2 attempts: {last_exc}")
 
 

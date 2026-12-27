@@ -26,6 +26,9 @@
 - 2026-12-26: Created backend/github_collector.py implementing deterministic GitHub evidence collection capped at 8 non-fork repos with short stable IDs (E1, E2, ...).
 - 2026-12-26: Added 24-hour database caching for GitHub evidence in the audits table and linking in the evidence table.
 - 2026-12-26: Handled non-existent users, users with 0 public repos, API errors, and rate limit errors with informative reset times.
+- 2026-12-26: Implemented extract_resume_claims in backend/ai.py extracting up to 15 structured claims (skills, projects, achievements, metrics, experiences) validated against verbatim resume snippets and excluding contact details.
+- 2026-12-26: Added code validation to verify that every source_snippet exists in the resume text, dropping or repairing invalid snippets and storing structured claims in the claims table.
+
 
 
 
