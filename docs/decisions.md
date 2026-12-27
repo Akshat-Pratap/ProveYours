@@ -23,12 +23,25 @@
 - 2026-12-26: Authored deployment guides for Render (backend) and Vercel (frontend) in docs/deployment.md.
 - 2026-12-26: Fixed frontend error handling so user is only signed out on HTTP 401; 404, 429, and 500 errors now render clear in-app error messages while keeping user signed in.
 - 2026-12-26: Upgraded fallback logic: logged explicit WARNING whenever fallback model is invoked, persisted model_used in database report rows and chat records, and surfaced model_used in the report response.
+- 2026-12-26: Created backend/github_collector.py implementing deterministic GitHub evidence collection capped at 8 non-fork repos with short stable IDs (E1, E2, ...).
+- 2026-12-26: Added 24-hour database caching for GitHub evidence in the audits table and linking in the evidence table.
+- 2026-12-26: Handled non-existent users, users with 0 public repos, API errors, and rate limit errors with informative reset times.
+- 2026-12-26: Implemented extract_resume_claims in backend/ai.py extracting up to 15 structured claims (skills, projects, achievements, metrics, experiences) validated against verbatim resume snippets and excluding contact details.
+- 2026-12-26: Added code validation to verify that every source_snippet exists in the resume text, dropping or repairing invalid snippets and storing structured claims in the claims table.
+- 2026-12-26: Implemented audit_claims_against_evidence in backend/ai.py auditing claims strictly against public GitHub evidence with 5 distinct verdicts (supported, partial, not_found, contradicted, unverifiable).
+- 2026-12-26: Added code validator enforcing that supported/partial verdicts cite only existing evidence IDs, unevidenced claims demote to not_found, and numerical metrics/offline employment classify as unverifiable; validator retries once on error before marking unverifiable.
+- 2026-12-26: Built sequential auditor pipeline in backend/auditor.py orchestrating claim extraction, 24h cached GitHub evidence collection, auditing, 6-question interview plan generation, and resume-only fallback labeling claims unverified.
+- 2026-12-26: Updated /api/chat and /api/analyze_interview to use the stored 6-question interview plan (citing real repo/file names) and generate grounded scorecards with claims_summary.
+- 2026-12-26: Added GET /api/audit/latest and updated format_user_response to return latest_audit for persistent frontend rendering.
+- 2026-12-26: Added verification UI to Dashboard (GitHub username field, own-account checkbox, audit progress state, expandable Claims-vs-Evidence table with GitHub links, disclaimer note, and unverified resume-only fallback).
+- 2026-12-26: Added Claims Audit & Interview Findings summary table to AnalyticsPage detailed scorecard view.
+- 2026-12-26: Verified full Step E flow in headless Chromium Playwright against live backend/Supabase/Gemini with 0 failed requests and 0 console errors.
+- 2026-12-27: Added eval/ evaluation suite (run_eval.py, verdicts_table.md, results.json, report.md) benchmarking 23 claims across honest, planted-false, and unverifiable resumes against Akshat-Pratap's GitHub repos.
+- 2026-12-27: Raised generate_resume_blueprint max_output_tokens from 1000 to 1800 after eval caught v1 blueprint truncation at MAX_TOKENS.
+- 2026-12-27: Added backend/pricing.json ($1.50/1M input, $7.50/1M output incl. thinking for gemini-4-hydrogen; null/unknown for unpriced models) and recomputed audit ($0.035982 avg) and full-session ($0.073546) costs.
+- 2026-12-27: Preserved parent employer/organisation context in extract_resume_claims and enforced employer-scoped unverifiable validation in audit_claims_against_evidence (unverifiable suite improved from 9/10 to 9/9).
+- 2026-12-27: Replaced apples-to-oranges v1 vs v2 repo citation percentage with qualitative comparison and added synthetic-resume disclosure in eval/report.md.
 
 
 
-
-
-
-
-
-- 2026-12-26: Created backend/.env template and synchronized .env.example with SUPABASE_URL, SUPABASE_SERVICE_KEY, JWT_SECRET, GEMINI_API_KEY, MODEL_NAME, and ALLOWED_ORIGINS.
+- 2026-12-26: Created backend/.env template and synchronized .env.example with SUPABASE_URL, SUPABASE_SERVICE_KEY, JWT_SECRET, GEMINI_API_KEY, MODEL_NAME, ALLOWED_ORIGINS, and GITHUB_TOKEN.

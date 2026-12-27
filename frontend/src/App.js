@@ -302,6 +302,9 @@ function Sidebar({ activeTab, setActiveTab, currentUser, onLogout, isIncomplete 
 /* ── DASHBOARD ── */
 function Dashboard({ currentUser, setCurrentUser, setActiveTab, onLogout }) {
   const [resumeFile, setResumeFile] = useState(null);
+  const [githubUsername, setGithubUsername] = useState(currentUser.latest_audit?.github_username || '');
+  const [isOwnGithub, setIsOwnGithub] = useState(currentUser.latest_audit?.is_own_github || false);
+  const [expandedClaim, setExpandedClaim] = useState(null);
   const [isParsing, setIsParsing] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const isIncomplete = !currentUser.phone||!currentUser.college||!currentUser.job_preference;
@@ -310,7 +313,10 @@ function Dashboard({ currentUser, setCurrentUser, setActiveTab, onLogout }) {
     if (!e.target.files?.[0]) return;
     const file = e.target.files[0];
     setResumeFile(file.name); setIsParsing(true); setUploadError('');
-    const fd = new FormData(); fd.append('file',file);
+    const fd = new FormData();
+    fd.append('file', file);
+    if (githubUsername.trim()) fd.append('github_username', githubUsername.trim());
+    fd.append('is_own_github', isOwnGithub ? 'true' : 'false');
     const token = localStorage.getItem('proveyours_token');
     try {
       const res = await fetch(`${API_URL}/api/upload_resume`,{
@@ -321,20 +327,52 @@ function Dashboard({ currentUser, setCurrentUser, setActiveTab, onLogout }) {
       if (res.status === 401) { onLogout(); return; }
       const data = await res.json();
       if (res.ok && data.blueprint) {
-        setCurrentUser(prev => ({ ...prev, blueprint: data.blueprint }));
+        setCurrentUser(prev => ({
+          ...prev,
+          blueprint: data.blueprint,
+          latest_audit: {
+            audit_id: data.audit_id,
+            score: data.score,
+            summary: data.summary,
+            github_username: data.github_username,
+            is_own_github: data.is_own_github,
+            github_status: data.github_status,
+            github_warning: data.github_warning,
+            claims: data.claims || [],
+            evidence: data.evidence || [],
+            audits: data.audits || [],
+            interview_plan: data.interview_plan || [],
+          }
+        }));
       } else {
         setUploadError(data.detail || 'Failed to process resume');
       }
     } catch {
       setUploadError('Network error uploading resume.');
     }
-    finally { setIsParsing(false); }
+    finally {
+      setIsParsing(false);
+      e.target.value = '';
+    }
   };
+
+  const verdictStyle = v => {
+    const k = (v || '').toLowerCase();
+    if (k === 'supported') return { bg: 'rgba(0,255,170,0.12)', border: 'rgba(0,255,170,0.35)', color: G.green };
+    if (k === 'partial') return { bg: 'rgba(0,212,255,0.12)', border: 'rgba(0,212,255,0.35)', color: G.accent };
+    if (k === 'contradicted') return { bg: 'rgba(255,68,102,0.15)', border: 'rgba(255,68,102,0.4)', color: G.red };
+    if (k === 'not_found') return { bg: 'rgba(255,170,0,0.12)', border: 'rgba(255,170,0,0.35)', color: G.amber };
+    return { bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.3)', color: '#94a3b8' };
+  };
+
+  const audit = currentUser.latest_audit;
+  const evById = {};
+  (audit?.evidence || []).forEach(ev => { evById[ev.id] = ev; });
 
   const stats = [
     {label:'Interviews Completed',value:currentUser.reports?.length||0,icon:'◈',ac:'#00d4ff'},
     {label:'Profile Status',value:isIncomplete?'Incomplete':'Complete',icon:'◉',ac:'#00ffaa'},
-    {label:'Resume',value:currentUser.blueprint?'Uploaded':'Missing',icon:'◫',ac:'#ffaa00'},
+    {label:'Audit Status',value:audit?(audit.github_status==='verified'?`${audit.score}% Match`:'Unverified'):(currentUser.blueprint?'Uploaded':'Pending'),icon:'◫',ac:'#ffaa00'},
     {label:'Account Status',value:'Active',icon:'⬡',ac:'#aa44ff'},
   ];
 
@@ -366,7 +404,7 @@ function Dashboard({ currentUser, setCurrentUser, setActiveTab, onLogout }) {
         ))}
       </div>
 
-      <div style={{display:'grid',gridTemplateColumns:'1fr 360px',gap:20}}>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 400px',gap:20}}>
         <div className="glass" style={{padding:28}}>
           <div style={{display:'flex',alignItems:'center',gap:16,marginBottom:24}}>
             <div style={{width:60,height:60,borderRadius:'50%',background:'linear-gradient(135deg,#0066ff,#00d4ff)',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,fontSize:'1.3rem',boxShadow:'0 0 20px rgba(0,102,255,0.4)',flexShrink:0}}>
@@ -390,38 +428,130 @@ function Dashboard({ currentUser, setCurrentUser, setActiveTab, onLogout }) {
         </div>
 
         <div className="glass" style={{padding:28}}>
-          <div style={{fontSize:'0.75rem',color:G.muted,letterSpacing:'1.5px',textTransform:'uppercase',marginBottom:16}}>Resume Upload</div>
-          <div style={{border:`2px dashed ${isParsing?G.accent:uploadError?G.red:G.border}`,borderRadius:12,padding:'32px 20px',textAlign:'center',background:'rgba(0,0,0,0.2)',transition:'all 0.3s',position:'relative',overflow:'hidden'}}>
+          <div style={{fontSize:'0.75rem',color:G.muted,letterSpacing:'1.5px',textTransform:'uppercase',marginBottom:12}}>Verification & Resume Audit</div>
+
+          <div style={{marginBottom:12}}>
+            <label style={{display:'block',fontSize:'0.7rem',color:G.muted,letterSpacing:'1px',textTransform:'uppercase',marginBottom:6}}>GitHub Username (Optional)</label>
+            <input
+              className="input-field"
+              style={{padding:'10px 14px',fontSize:'0.88rem'}}
+              placeholder="e.g. Akshat-Pratap (leave blank to skip)"
+              value={githubUsername}
+              onChange={e=>setGithubUsername(e.target.value)}
+              disabled={isParsing}
+            />
+          </div>
+
+          <label style={{display:'flex',alignItems:'center',gap:8,fontSize:'0.8rem',color:G.text,marginBottom:14,cursor:'pointer'}}>
+            <input type="checkbox" checked={isOwnGithub} onChange={e=>setIsOwnGithub(e.target.checked)} disabled={isParsing}/>
+            <span>This is my own GitHub account</span>
+          </label>
+
+          <div style={{border:`2px dashed ${isParsing?G.accent:uploadError?G.red:G.border}`,borderRadius:12,padding:'22px 16px',textAlign:'center',background:'rgba(0,0,0,0.2)',transition:'all 0.3s',position:'relative',overflow:'hidden'}}>
             {isParsing&&<div className="shimmer" style={{position:'absolute',inset:0}}/>}
             {uploadError&&<div style={{background:'rgba(255,68,102,0.1)',border:'1px solid rgba(255,68,102,0.3)',borderRadius:8,padding:'8px 12px',color:'#ff8899',fontSize:'0.82rem',marginBottom:12}}>⚠ {uploadError}</div>}
             {isParsing?(
               <div style={{position:'relative',zIndex:1}}>
-                <div style={{fontSize:'2rem',marginBottom:8}}>⚙</div>
-                <div style={{color:G.accent,fontWeight:600}}>Parsing Resume...</div>
-                <div style={{color:G.muted,fontSize:'0.8rem',marginTop:4}}>Generating AI blueprint</div>
+                <div style={{fontSize:'1.8rem',marginBottom:8}}>⚙</div>
+                <div style={{color:G.accent,fontWeight:600,fontSize:'0.92rem'}}>Running Verification Audit...</div>
+                <div style={{color:G.muted,fontSize:'0.78rem',marginTop:4}}>Extracting claims, checking GitHub & building interview plan</div>
               </div>
-            ):resumeFile||currentUser.blueprint?(
+            ):resumeFile||audit?(
               <div>
-                <div style={{fontSize:'2rem',marginBottom:8,color:G.green}}>✓</div>
-                <div style={{color:G.green,fontWeight:600,fontSize:'0.9rem'}}>Blueprint Ready</div>
-                <div style={{color:G.muted,fontSize:'0.78rem',marginTop:4}}>{resumeFile||'Resume on file'}</div>
-                <label style={{display:'inline-block',marginTop:14,cursor:'pointer'}}>
-                  <span className="btn-ghost" style={{padding:'7px 16px',fontSize:'0.8rem',display:'inline-block'}}>Replace</span>
+                <div style={{fontSize:'1.6rem',marginBottom:6,color:G.green}}>✓</div>
+                <div style={{color:G.green,fontWeight:600,fontSize:'0.9rem'}}>{audit?.github_status==='verified'?'Audit Complete':'Resume Ready (Unverified)'}</div>
+                <div style={{color:G.muted,fontSize:'0.76rem',marginTop:4}}>{resumeFile||'Audit on file'}</div>
+                <label style={{display:'inline-block',marginTop:12,cursor:'pointer'}}>
+                  <span className="btn-ghost" style={{padding:'7px 16px',fontSize:'0.8rem',display:'inline-block'}}>Re-upload PDF</span>
                   <input type="file" accept=".pdf" onChange={handleResume} style={{display:'none'}}/>
                 </label>
               </div>
             ):(
               <label style={{cursor:'pointer',display:'block'}}>
-                <div style={{fontSize:'2.5rem',marginBottom:10,opacity:0.5}}>↑</div>
-                <div style={{fontWeight:600,marginBottom:4}}>Upload Resume</div>
-                <div style={{color:G.muted,fontSize:'0.8rem',marginBottom:16}}>PDF format · Max 10MB</div>
-                <span className="btn-primary" style={{padding:'9px 20px',fontSize:'0.85rem',display:'inline-block'}}>Choose File</span>
+                <div style={{fontSize:'2rem',marginBottom:8,opacity:0.5}}>↑</div>
+                <div style={{fontWeight:600,marginBottom:4,fontSize:'0.95rem'}}>Upload Resume PDF</div>
+                <div style={{color:G.muted,fontSize:'0.78rem',marginBottom:12}}>PDF format · Max 5MB</div>
+                <span className="btn-primary" style={{padding:'8px 18px',fontSize:'0.84rem',display:'inline-block'}}>Choose File & Audit</span>
                 <input type="file" accept=".pdf" onChange={handleResume} style={{display:'none'}}/>
               </label>
             )}
           </div>
         </div>
       </div>
+
+      {/* Claims vs Evidence Table */}
+      {audit && audit.claims?.length > 0 && (
+        <div className="glass" style={{padding:28,marginTop:24}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14,flexWrap:'wrap',gap:12}}>
+            <div>
+              <div style={{fontSize:'0.72rem',color:G.accent,letterSpacing:'1.5px',textTransform:'uppercase',fontFamily:G.mono}}>Verification Audit</div>
+              <h2 style={{fontSize:'1.25rem',fontWeight:700,marginTop:4}}>Claims vs. Public GitHub Evidence</h2>
+            </div>
+            <button className="btn-primary" style={{padding:'10px 20px',fontSize:'0.86rem'}} onClick={()=>setActiveTab('interview')}>Start Targeted Interview →</button>
+          </div>
+
+          {audit.github_warning && (
+            <div style={{background:'rgba(255,170,0,0.08)',border:'1px solid rgba(255,170,0,0.25)',borderRadius:10,padding:'10px 14px',color:G.amber,fontSize:'0.82rem',marginBottom:14}}>
+              ⚠ {audit.github_warning} (Resume-only mode active: claims labeled unverified).
+            </div>
+          )}
+
+          <div style={{background:'rgba(0,212,255,0.05)',border:'1px solid rgba(0,212,255,0.15)',borderRadius:10,padding:'10px 14px',color:G.muted,fontSize:'0.78rem',marginBottom:18}}>
+            ℹ Note: Absence of public evidence is not proof of absence, and private or proprietary work is not visible on public GitHub.
+          </div>
+
+          <div style={{display:'flex',flexDirection:'column',gap:10}}>
+            {audit.claims.map(c => {
+              const a = (audit.audits || []).find(x => x.claim_id === c.id) || { verdict: 'unverified', evidence_ids: [], rationale: '' };
+              const vs = verdictStyle(a.verdict);
+              const isExp = expandedClaim === c.id;
+              const matchedEvs = (a.evidence_ids || []).map(eid => evById[eid]).filter(Boolean);
+              return (
+                <div key={c.id} style={{background:'rgba(0,0,0,0.3)',border:`1px solid ${G.border}`,borderRadius:10,padding:'14px 16px'}}>
+                  <div style={{display:'flex',alignItems:'center',gap:12,justifyContent:'space-between'}}>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
+                        <span style={{fontSize:'0.72rem',fontFamily:G.mono,color:G.accent}}>{c.id}</span>
+                        <span style={{fontSize:'0.68rem',textTransform:'uppercase',color:G.muted,background:'rgba(255,255,255,0.05)',padding:'2px 8px',borderRadius:4}}>{c.claim_type}</span>
+                      </div>
+                      <div style={{fontSize:'0.9rem',fontWeight:500,color:G.text}}>{c.claim_text}</div>
+                    </div>
+                    <div style={{display:'flex',alignItems:'center',gap:10,flexShrink:0}}>
+                      <span style={{fontSize:'0.72rem',fontWeight:700,textTransform:'uppercase',fontFamily:G.mono,padding:'4px 10px',borderRadius:20,background:vs.bg,border:`1px solid ${vs.border}`,color:vs.color}}>
+                        {a.verdict}
+                      </span>
+                      <button className="btn-ghost" style={{padding:'5px 10px',fontSize:'0.75rem'}} onClick={()=>setExpandedClaim(isExp?null:c.id)}>
+                        {isExp?'Hide ▲':'Details ▼'}
+                      </button>
+                    </div>
+                  </div>
+                  {isExp && (
+                    <div style={{marginTop:12,paddingTop:12,borderTop:`1px solid rgba(255,255,255,0.06)`,fontSize:'0.82rem',color:G.muted}}>
+                      <div style={{marginBottom:8}}><strong style={{color:G.text}}>Rationale:</strong> {a.rationale || 'No additional rationale.'}</div>
+                      {matchedEvs.length > 0 ? (
+                        <div style={{display:'flex',flexDirection:'column',gap:6}}>
+                          <strong style={{color:G.text}}>Linked GitHub Evidence:</strong>
+                          {matchedEvs.map(ev => (
+                            <div key={ev.id} style={{background:'rgba(0,102,255,0.08)',border:'1px solid rgba(0,102,255,0.2)',borderRadius:8,padding:'8px 12px'}}>
+                              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:4}}>
+                                <span style={{color:G.accent,fontWeight:600,fontFamily:G.mono}}>{ev.id}: {ev.repo_name}</span>
+                                <a href={ev.source_url} target="_blank" rel="noreferrer" style={{color:G.green,fontSize:'0.78rem',textDecoration:'none'}}>Open on GitHub ↗</a>
+                              </div>
+                              <div style={{fontSize:'0.76rem',color:G.muted}}>{ev.summary}</div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{fontSize:'0.78rem',fontStyle:'italic'}}>No public GitHub repository evidence linked to this claim.</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Recent interviews preview on dashboard */}
       {currentUser.reports?.length > 0 && (
@@ -821,6 +951,24 @@ function AnalyticsPage({ currentUser }) {
               <div style={{fontWeight:600,marginBottom:12,fontSize:'0.88rem',display:'flex',alignItems:'center',gap:8}}><span>📋</span> Detailed Analysis</div>
               <p style={{color:G.muted,lineHeight:1.8,fontSize:'0.88rem'}}>{selected.content?.detailed_analysis}</p>
             </div>
+
+            {/* Claims Summary Scorecard */}
+            {selected.content?.claims_summary?.length > 0 && (
+              <div style={{background:'rgba(0,0,0,0.25)',border:`1px solid ${G.border}`,borderRadius:12,padding:24,marginTop:20}}>
+                <div style={{fontWeight:600,marginBottom:16,fontSize:'0.88rem',display:'flex',alignItems:'center',gap:8}}><span>🔍</span> Claims Audit & Interview Findings</div>
+                <div style={{display:'flex',flexDirection:'column',gap:10}}>
+                  {selected.content.claims_summary.map((cs,idx)=>(
+                    <div key={idx} style={{background:'rgba(255,255,255,0.02)',border:`1px solid rgba(255,255,255,0.06)`,borderRadius:8,padding:'12px 14px'}}>
+                      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:6}}>
+                        <span style={{fontSize:'0.86rem',fontWeight:600,color:G.text}}>{cs.claim_id}: {cs.claim_text}</span>
+                        <span style={{fontSize:'0.68rem',fontWeight:700,textTransform:'uppercase',fontFamily:G.mono,padding:'3px 8px',borderRadius:12,background:'rgba(0,212,255,0.1)',color:G.accent,flexShrink:0}}>{cs.audit_verdict}</span>
+                      </div>
+                      <div style={{fontSize:'0.8rem',color:G.muted,lineHeight:1.5}}>{cs.interview_findings}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

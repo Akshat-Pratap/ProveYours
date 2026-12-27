@@ -18,6 +18,7 @@ from backend.auth import (
 )
 from backend import db
 from backend import ai
+from backend import auditor
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("proveyours.main")
@@ -170,9 +171,35 @@ async def update_profile(
     return {"message": "Success", "user": user_data}
 
 
+@app.get("/api/audit/latest")
+async def get_latest_audit(claims: Dict[str, Any] = Depends(get_current_user_claims)):
+    user_id = claims["sub"]
+    audit_row = await run_in_threadpool(db.get_latest_completed_audit, user_id)
+    if not audit_row:
+        return {"audit": None}
+    meta = audit_row.get("metadata", {})
+    return {
+        "audit": {
+            "audit_id": str(audit_row["id"]),
+            "score": audit_row.get("score"),
+            "summary": audit_row.get("summary", ""),
+            "github_username": meta.get("github_username", ""),
+            "is_own_github": meta.get("is_own_github", False),
+            "github_status": meta.get("github_status", "fallback_resume_only"),
+            "github_warning": meta.get("github_warning"),
+            "claims": meta.get("claims", []),
+            "evidence": meta.get("evidence", []),
+            "audits": meta.get("audits", []),
+            "interview_plan": meta.get("interview_plan", []),
+        }
+    }
+
+
 @app.post("/api/upload_resume")
 async def upload_resume(
     file: UploadFile = File(...),
+    github_username: Optional[str] = Form(None),
+    is_own_github: bool = Form(False),
     claims: Dict[str, Any] = Depends(get_current_user_claims),
 ):
     user_id = claims["sub"]
@@ -219,22 +246,15 @@ async def upload_resume(
         )
 
     try:
-        blueprint_text, usage, model_used, finish_reason = await run_in_threadpool(
-            ai.generate_resume_blueprint, extracted_text
+        return await auditor.run_audit_pipeline(
+            user_id=user_id,
+            extracted_text=extracted_text,
+            github_username=github_username,
+            is_own_github=is_own_github,
         )
     except Exception as e:
-        logger.error(f"Blueprint generation failed: {e}")
+        logger.error(f"Audit pipeline failed: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to analyze resume.")
-
-    await run_in_threadpool(db.update_user_blueprint, user_id, blueprint_text)
-    await run_in_threadpool(db.close_active_sessions, user_id)
-
-    return {
-        "message": "Blueprint generated",
-        "blueprint": blueprint_text,
-        "model_used": model_used,
-        "tokens": usage,
-    }
 
 
 
@@ -279,9 +299,12 @@ async def chat_with_agent(
         turn_order=next_order,
     )
 
+    latest_audit = await run_in_threadpool(db.get_latest_completed_audit, user_id)
+    interview_plan = latest_audit.get("metadata", {}).get("interview_plan") if latest_audit else None
+
     try:
         reply_text, usage, model_used, finish_reason = await run_in_threadpool(
-            ai.generate_chat_reply, blueprint, turns, message.user_message
+            ai.generate_chat_reply, blueprint, turns, message.user_message, interview_plan
         )
     except Exception as e:
         logger.error(f"Chat generation error: {e}")
@@ -343,9 +366,14 @@ async def analyze_interview(
             detail="No interview turns found in session to analyze.",
         )
 
+    latest_audit = await run_in_threadpool(db.get_latest_completed_audit, user_id)
+    audit_meta = latest_audit.get("metadata", {}) if latest_audit else {}
+    audit_results = audit_meta.get("audits")
+    audit_claims = audit_meta.get("claims")
+
     try:
         report_obj, usage, model_used, finish_reason = await run_in_threadpool(
-            ai.generate_interview_report, transcript
+            ai.generate_interview_report, transcript, audit_results, audit_claims
         )
     except Exception as e:
         logger.error(f"Interview analysis failed: {e}")
@@ -358,6 +386,7 @@ async def analyze_interview(
 
     report_dict = report_obj.model_dump()
     report_dict["model_used"] = model_used
+    report_dict["tokens"] = usage
 
     await run_in_threadpool(
         db.save_report,
@@ -384,5 +413,6 @@ async def analyze_interview(
         "reports": shaped_reports,
         "model_used": model_used,
         "tokens": usage,
+        "finish_reason": finish_reason,
     }
 

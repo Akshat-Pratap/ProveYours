@@ -1,5 +1,7 @@
 import os
 import asyncio
+from datetime import datetime, timezone, timedelta
+
 from typing import Optional, Dict, Any, List
 from supabase import create_client, Client
 from dotenv import load_dotenv
@@ -197,6 +199,155 @@ def save_report(
 
     return res.data[0]
 
+# --- Audits & Evidence ---
+
+def get_cached_github_evidence(user_id: str, username: str) -> Optional[List[Dict[str, Any]]]:
+    """Retrieve evidence from audits metadata if cached within 24 hours."""
+    client = get_db_client()
+    res = (
+        client.table("audits")
+        .select("*")
+        .eq("user_id", str(user_id))
+        .eq("status", "github_evidence_cached")
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        return None
+
+    audit_row = res.data[0]
+    meta = audit_row.get("metadata", {})
+    if meta.get("github_username", "").lower() != username.lower():
+        return None
+
+    created_at_str = audit_row.get("created_at")
+    if created_at_str:
+        try:
+            created_at = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
+            if datetime.now(timezone.utc) - created_at < timedelta(hours=24):
+                return meta.get("evidence", [])
+        except Exception:
+            pass
+    return None
+
+
+def cache_github_evidence(user_id: str, username: str, evidence_list: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Store collected GitHub evidence in audits metadata with a 24-hour cache entry."""
+    client = get_db_client()
+    row = {
+        "user_id": str(user_id),
+        "status": "github_evidence_cached",
+        "summary": f"Cached {len(evidence_list)} GitHub evidence items for {username}",
+        "metadata": {
+            "github_username": username,
+            "evidence": evidence_list,
+            "cached_at": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+    res = client.table("audits").insert(row).execute()
+    return res.data[0]
+
+
+def store_evidence_records(claim_id: str, evidence_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Insert evidence items linking to claim_id in the evidence table."""
+    client = get_db_client()
+    rows = []
+    for item in evidence_items:
+        rows.append({
+            "claim_id": str(claim_id),
+            "source_type": "github",
+            "source_url": item.get("source_url", ""),
+            "summary": item.get("summary", ""),
+            "verified": True,
+        })
+    if not rows:
+        return []
+    res = client.table("evidence").insert(rows).execute()
+    return res.data or []
+
+
+def get_user_claims(user_id: str) -> List[Dict[str, Any]]:
+    client = get_db_client()
+    res = client.table("claims").select("*").eq("user_id", str(user_id)).order("created_at", desc=False).execute()
+    return res.data or []
+
+
+def store_claims(user_id: str, claims: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    client = get_db_client()
+    rows = []
+    for c in claims:
+        rows.append({
+            "user_id": str(user_id),
+            "title": f"{c.get('id', '')}: {c.get('claim_text', '')[:100]}",
+            "claim_type": c.get("claim_type", "skill"),
+            "description": c.get("claim_text", ""),
+            "confidence": 1.0,
+        })
+    res = client.table("claims").insert(rows).execute()
+    return res.data or []
+
+def replace_user_claims(user_id: str, claims: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Replace all stored claims for user_id and return inserted DB rows."""
+    client = get_db_client()
+    client.table("claims").delete().eq("user_id", str(user_id)).execute()
+    if not claims:
+        return []
+    return store_claims(user_id, claims)
+
+
+def save_completed_audit(
+    user_id: str,
+    github_username: str,
+    is_own_github: bool,
+    github_status: str,
+    github_warning: Optional[str],
+    claims: List[Dict[str, Any]],
+    evidence: List[Dict[str, Any]],
+    audits: List[Dict[str, Any]],
+    interview_plan: List[Dict[str, Any]],
+    token_usage: Dict[str, Any],
+    score: int,
+    summary: str,
+) -> Dict[str, Any]:
+    client = get_db_client()
+    row = {
+        "user_id": str(user_id),
+        "status": "completed",
+        "score": score,
+        "summary": summary,
+        "completed_at": datetime.now(timezone.utc).isoformat(),
+        "metadata": {
+            "github_username": github_username,
+            "is_own_github": is_own_github,
+            "github_status": github_status,
+            "github_warning": github_warning,
+            "claims": claims,
+            "evidence": evidence,
+            "audits": audits,
+            "interview_plan": interview_plan,
+            "token_usage": token_usage,
+        },
+    }
+    res = client.table("audits").insert(row).execute()
+    return res.data[0]
+
+
+def get_latest_completed_audit(user_id: str) -> Optional[Dict[str, Any]]:
+    client = get_db_client()
+    res = (
+        client.table("audits")
+        .select("*")
+        .eq("user_id", str(user_id))
+        .eq("status", "completed")
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return res.data[0] if res.data else None
+
+
+
 
 
 def format_user_response(user_row: Dict[str, Any], reports: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -209,6 +360,24 @@ def format_user_response(user_row: Dict[str, Any], reports: Optional[List[Dict[s
         {"id": str(r["id"]), "title": r["title"], "content": r["content"]}
         for r in reports
     ]
+    latest_audit_row = get_latest_completed_audit(user_id)
+    latest_audit = None
+    if latest_audit_row:
+        meta = latest_audit_row.get("metadata", {})
+        latest_audit = {
+            "audit_id": str(latest_audit_row["id"]),
+            "score": latest_audit_row.get("score"),
+            "summary": latest_audit_row.get("summary", ""),
+            "github_username": meta.get("github_username", ""),
+            "is_own_github": meta.get("is_own_github", False),
+            "github_status": meta.get("github_status", "fallback_resume_only"),
+            "github_warning": meta.get("github_warning"),
+            "claims": meta.get("claims", []),
+            "evidence": meta.get("evidence", []),
+            "audits": meta.get("audits", []),
+            "interview_plan": meta.get("interview_plan", []),
+        }
+
     return {
         "id": user_id,
         "name": user_row.get("name", ""),
@@ -218,4 +387,5 @@ def format_user_response(user_row: Dict[str, Any], reports: Optional[List[Dict[s
         "job_preference": user_row.get("job_preference", ""),
         "blueprint": user_row.get("blueprint", ""),
         "reports": shaped_reports,
+        "latest_audit": latest_audit,
     }
