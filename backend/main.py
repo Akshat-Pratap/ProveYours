@@ -317,6 +317,8 @@ async def chat_with_agent(
         content=reply_text,
         turn_order=next_order + 1,
         model_used=model_used,
+        user_id=user_id,
+        tokens=usage,
     )
 
 

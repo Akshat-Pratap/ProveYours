@@ -41,6 +41,8 @@
 - 2026-12-27: Added backend/pricing.json ($1.50/1M input, $7.50/1M output incl. thinking for gemini-4-hydrogen; null/unknown for unpriced models) and recomputed audit ($0.035982 avg) and full-session ($0.073546) costs.
 - 2026-12-27: Preserved parent employer/organisation context in extract_resume_claims and enforced employer-scoped unverifiable validation in audit_claims_against_evidence (unverifiable suite improved from 9/10 to 9/9).
 - 2026-12-27: Replaced apples-to-oranges v1 vs v2 repo citation percentage with qualitative comparison and added synthetic-resume disclosure in eval/report.md.
+- 2026-12-27: Wrote root README.md documenting ProveYours pitch, v1-baseline delta, Mermaid architecture, verdict rules, traceable eval numbers, pricing/cost breakdown, limitations, privacy, AI disclosure, setup/deploy notes, and MIT license.
+
 
 
 
