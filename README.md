@@ -6,8 +6,7 @@ ProveYours is an evidence-based technical interview preparation and skill-auditi
 
 ## Live Demo & Video
 
-- **Frontend App (Vercel)**: `<ADD_VERCEL_URL_HERE>`
-- **Backend API (Render)**: `<ADD_RENDER_URL_HERE>`
+- **Frontend App (Vercel)**: `https://proveyours.vercel.app/`
 - **Demo Video**: `<ADD_DEMO_VIDEO_URL_HERE>`
 
 ---
