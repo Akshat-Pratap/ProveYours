@@ -224,7 +224,7 @@ def generate_resume_blueprint(resume_text: str) -> Tuple[str, Dict[str, Any], st
         f"List the candidate's top 3 skills and suggest 3 difficult interview questions "
         f"to ask them based on their projects.\n\nRESUME:\n{resume_text}"
     )
-    return _generate_with_fallback(contents=prompt, max_output_tokens=1000, thinking_budget=256)
+    return _generate_with_fallback(contents=prompt, max_output_tokens=1800, thinking_budget=256)
 
 
 def generate_chat_reply(

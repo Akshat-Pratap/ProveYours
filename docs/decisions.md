@@ -36,5 +36,8 @@
 - 2026-12-26: Added verification UI to Dashboard (GitHub username field, own-account checkbox, audit progress state, expandable Claims-vs-Evidence table with GitHub links, disclaimer note, and unverified resume-only fallback).
 - 2026-12-26: Added Claims Audit & Interview Findings summary table to AnalyticsPage detailed scorecard view.
 - 2026-12-26: Verified full Step E flow in headless Chromium Playwright against live backend/Supabase/Gemini with 0 failed requests and 0 console errors.
+- 2026-12-27: Added eval/ evaluation suite (run_eval.py, verdicts_table.md, results.json, report.md) benchmarking 23 claims across honest, planted-false, and unverifiable resumes against Akshat-Pratap's GitHub repos.
+- 2026-12-27: Raised generate_resume_blueprint max_output_tokens from 1000 to 1800 after eval caught v1 blueprint truncation at MAX_TOKENS.
+
 
 - 2026-12-26: Created backend/.env template and synchronized .env.example with SUPABASE_URL, SUPABASE_SERVICE_KEY, JWT_SECRET, GEMINI_API_KEY, MODEL_NAME, ALLOWED_ORIGINS, and GITHUB_TOKEN.

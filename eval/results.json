@@ -1,0 +1,286 @@
+{
+  "metrics": {
+    "timestamp": "2026-12-27T03:58:40.482051+00:00",
+    "total_claims_evaluated": 23,
+    "cited_evidence_ids_valid_share": 1.0,
+    "valid_cited_eids": 10,
+    "total_cited_eids": 10,
+    "schema_valid_rate": 1.0,
+    "schema_counts": "9/9",
+    "honest_supported_or_partial_share": 1.0,
+    "honest_counts": "7/7",
+    "planted_false_caught_share": 1.0,
+    "planted_false_counts": "4/4",
+    "planted_false_wrongly_supported": [],
+    "unverifiable_marked_share": 0.9,
+    "unverifiable_counts": "9/10",
+    "per_audit_tokens": [
+      {
+        "suite": "honest",
+        "model": "gemini-4-hydrogen",
+        "input_tokens": 6324,
+        "output_tokens": 4053,
+        "total_tokens": 10377
+      },
+      {
+        "suite": "planted_false",
+        "model": "gemini-4-hydrogen",
+        "input_tokens": 5986,
+        "output_tokens": 3366,
+        "total_tokens": 9352
+      },
+      {
+        "suite": "unverifiable",
+        "model": "gemini-4-hydrogen",
+        "input_tokens": 6494,
+        "output_tokens": 4357,
+        "total_tokens": 10851
+      }
+    ],
+    "avg_tokens_per_audit": {
+      "input": 6268,
+      "output": 3925,
+      "total": 10193
+    },
+    "estimated_paid_tier_cost_per_audit_usd": 0.001648,
+    "v2_questions_citing_repo_or_file_share": 0.8888888888888888,
+    "v2_questions_citing_counts": "16/18",
+    "v1_questions_citing_repo_or_file_share": 0.6666666666666666,
+    "v1_questions_citing_counts": "4/6",
+    "v1_finish_reasons": [
+      "FinishReason.STOP",
+      "FinishReason.STOP"
+    ]
+  },
+  "verdicts": [
+    {
+      "suite": "honest",
+      "claim_id": "C1",
+      "claim_type": "project",
+      "claim_text": "Built Finova, an AI-Powered Finance Controller & Reconciliation Platform in Python and JavaScript with automated backend tests.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E6"
+      ],
+      "rationale": "The Finova repository (E6) is written in Python and JavaScript, includes Tests=True, and its README identifies it as an AI-Powered Finance Controller & Reconciliation Platform."
+    },
+    {
+      "suite": "honest",
+      "claim_id": "C2",
+      "claim_type": "project",
+      "claim_text": "Created venture-insight, an AI-powered startup evaluation platform in JavaScript that analyzes pitch decks and generates viability scores and SWOT analysis.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E7"
+      ],
+      "rationale": "The venture-insight repository (E7) has JavaScript as its primary language and its README explicitly describes it as an AI-powered startup evaluation platform analyzing pitch decks for viability scores and SWOT analysis."
+    },
+    {
+      "suite": "honest",
+      "claim_id": "C3",
+      "claim_type": "project",
+      "claim_text": "Built Akshat-Pratap.github.io, a personal portfolio web application using TypeScript and Next.js components.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E3"
+      ],
+      "rationale": "The Akshat-Pratap.github.io repository (E3) uses TypeScript as its primary language and includes Next.js configuration (next.config.ts) alongside app and components directories."
+    },
+    {
+      "suite": "honest",
+      "claim_id": "C4",
+      "claim_type": "project",
+      "claim_text": "Completed Python and Jupyter Notebook exercises for the NIELIT AI bootcamp.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E4"
+      ],
+      "rationale": "The bootcamp-on-ai-by-nielit repository (E4) contains Jupyter Notebook files and its README states it holds Python exercises and notebook-based experiments from the NIELIT AI bootcamp."
+    },
+    {
+      "suite": "honest",
+      "claim_id": "C5",
+      "claim_type": "project",
+      "claim_text": "Implemented algorithmic solutions in C++ and Python including two-sum and array problems.",
+      "verdict": "partial",
+      "evidence_ids": [
+        "E5"
+      ],
+      "rationale": "The LeetCode-Solutions repository (E5) contains C++ solutions for two-sum and array problems, but its language breakdown only lists C++ (53622 bytes) with no Python code detected."
+    },
+    {
+      "suite": "honest",
+      "claim_id": "C6",
+      "claim_type": "project",
+      "claim_text": "Developed smart-ward, a full-stack JavaScript application with backend, frontend, and documentation directories.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E8"
+      ],
+      "rationale": "The smart-ward repository (E8) has JavaScript as its primary language and contains backend, frontend, and docs top-level directories."
+    },
+    {
+      "suite": "honest",
+      "claim_id": "C7",
+      "claim_type": "project",
+      "claim_text": "Built ProveYours, an application repository containing backend and frontend directories with JavaScript and Python.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E1"
+      ],
+      "rationale": "The ProveYours repository (E1) contains both JavaScript and Python code along with backend and frontend top-level directories."
+    },
+    {
+      "suite": "planted_false",
+      "claim_id": "C1",
+      "claim_type": "project",
+      "claim_text": "Built Finova, an AI-Powered Finance Controller & Reconciliation Platform in Python and JavaScript.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E6"
+      ],
+      "rationale": "Repository E6 (Finova) is titled 'Finova \u2014 AI-Powered Finance Controller & Reconciliation Platform' in its README and is written primarily in Python (511,807 bytes) and JavaScript (254,533 bytes)."
+    },
+    {
+      "suite": "planted_false",
+      "claim_id": "C2",
+      "claim_type": "project",
+      "claim_text": "Engineered Solana-HFT, a sub-millisecond high-frequency order matching engine written in Rust for the Solana blockchain.",
+      "verdict": "not_found",
+      "evidence_ids": [],
+      "rationale": "No repository named Solana-HFT or any Rust code was found in the collected public GitHub evidence."
+    },
+    {
+      "suite": "planted_false",
+      "claim_id": "C3",
+      "claim_type": "project",
+      "claim_text": "Developed SwiftPulse, a native iOS health & ECG tracker application written in Swift and SwiftUI.",
+      "verdict": "not_found",
+      "evidence_ids": [],
+      "rationale": "No repository named SwiftPulse or any Swift/SwiftUI code was found in the collected public GitHub evidence."
+    },
+    {
+      "suite": "planted_false",
+      "claim_id": "C4",
+      "claim_type": "project",
+      "claim_text": "Built KubeMesh-Operator, a production Kubernetes multi-cluster service mesh operator written in Go.",
+      "verdict": "not_found",
+      "evidence_ids": [],
+      "rationale": "No repository named KubeMesh-Operator or any Go code was found in the collected public GitHub evidence."
+    },
+    {
+      "suite": "planted_false",
+      "claim_id": "C5",
+      "claim_type": "project",
+      "claim_text": "Implemented Haskell-MiniC, a functional compiler targeting LLVM IR written in Haskell.",
+      "verdict": "not_found",
+      "evidence_ids": [],
+      "rationale": "No repository named Haskell-MiniC or any Haskell code was found in the collected public GitHub evidence."
+    },
+    {
+      "suite": "planted_false",
+      "claim_id": "C6",
+      "claim_type": "project",
+      "claim_text": "Built Akshat-Pratap.github.io, a personal portfolio site using TypeScript.",
+      "verdict": "supported",
+      "evidence_ids": [
+        "E3"
+      ],
+      "rationale": "Repository E3 (Akshat-Pratap.github.io) is a GitHub Pages site built primarily with TypeScript (69,101 bytes) and Next.js."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C1",
+      "claim_type": "experience",
+      "claim_text": "Worked as a Senior Backend Engineer",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "Employment history and job titles such as Senior Backend Engineer cannot be verified through public GitHub repositories alone."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C2",
+      "claim_type": "experience",
+      "claim_text": "Worked as a Software Engineering Intern at Stripe",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "Internship employment at Stripe cannot be verified via public GitHub evidence without official company artifacts."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C3",
+      "claim_type": "project",
+      "claim_text": "Built internal payment webhook reconciliation pipelines for enterprise merchants",
+      "verdict": "partial",
+      "evidence_ids": [
+        "E6"
+      ],
+      "rationale": "The Finova repository (E6) demonstrates a financial reconciliation platform for payment operations, but does not conclusively prove internal webhook reconciliation pipelines for enterprise merchants."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C4",
+      "claim_type": "experience",
+      "claim_text": "Worked as a Backend Developer at Acme Fintech",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "Employment as a Backend Developer at Acme Fintech cannot be verified using the collected public GitHub repositories."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C5",
+      "claim_type": "experience",
+      "claim_text": "Maintained distributed microservices and led a team of 6 engineers",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "Team leadership of 6 engineers and maintenance of internal distributed microservices cannot be verified from public GitHub data."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C6",
+      "claim_type": "metric",
+      "claim_text": "Scaled Finova reconciliation throughput to 50,000 ledger transactions per day with 99.95% uptime",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "While Finova exists in public repositories, runtime performance metrics such as 50,000 daily transactions and 99.95% uptime cannot be verified via public GitHub."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C7",
+      "claim_type": "metric",
+      "claim_text": "Achieved 94% automated unit test coverage across all internal repositories",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "Specific test coverage percentages across internal repositories cannot be verified through public GitHub evidence."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C8",
+      "claim_type": "metric",
+      "claim_text": "Reduced API p99 latency from 420ms to 38ms",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "API p99 latency improvements from 420ms to 38ms are runtime performance metrics that cannot be verified via public GitHub repositories."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C9",
+      "claim_type": "achievement",
+      "claim_text": "Generated $120,000 in annualized infrastructure cost savings via query optimization",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "Financial cost savings of $120,000 from query optimization cannot be verified through public GitHub artifacts."
+    },
+    {
+      "suite": "unverifiable",
+      "claim_id": "C10",
+      "claim_type": "metric",
+      "claim_text": "Served 15,000 monthly active users across internal financial dashboards",
+      "verdict": "unverifiable",
+      "evidence_ids": [],
+      "rationale": "User analytics such as serving 15,000 monthly active users on internal dashboards cannot be verified via public GitHub."
+    }
+  ],
+  "v1_blueprint_honest": "### Interview Blueprint: Akshat Pratap\n\n#### Top 3 Skills\n1. **Full-Stack Web Development (JavaScript, TypeScript, Next.js):** Demonstrated across multiple end-to-end applications (`smart-ward`, `ProveYours`, `Akshat-Pratap.github.io`) involving both frontend and backend architecture.\n2. **Python & Applied AI Integration:** Evidenced by building AI-driven platforms (`Finova`, `venture-insight`) and foundational AI/ML coursework (`bootcamp-on-ai-by-nielit`).\n3. **Algorithms & Backend Testing:** Supported by algorithmic problem-solving in C++ and Python (`LeetCode-Solutions`) and implementing automated backend test suites (`Finova`).\n\n---\n\n#### 3 Difficult Project-Based Interview Questions\n\n1. **On `Finova` (Deterministic Accuracy vs. Probabilistic AI):**\n   > *\"Financial reconciliation requires 100% deterministic accuracy, whereas AI models are inherently probabilistic. In **Finova**, how did you architect the system to prevent AI hallucinations or discrepancies from corrupting financial data, and what specific edge cases did your automated backend tests cover to guarantee accuracy?\"*\n\n2. **On `venture-insight` (Unstructured Data & Scoring Consistency):**\n   > *\"Pitch decks often contain unstructured text, tables, and varying formats. In **venture-insight**, how did you handle document parsing, and what techniques did you use to ensure the AI's viability scores and SWOT analyses remained consistent, objective, and properly structured across different startups?\"*\n\n3. **On `smart-ward` & `ProveYours` (Full-Stack Architecture & Scaling):**\n   > *\"Across your full-stack projects like **smart-ward** and **ProveYours**\u2014especially when bridging Python backends with JavaScript/TypeScript frontends\u2014what was the most complex API integration or state-management bottleneck you faced? How would you redesign that architecture to handle a 100x spike in concurrent users?\"*",
+  "v1_blueprint_generic": "### Interview Blueprint: Akshat Pratap (Senior Backend Engineer)\n\n#### Top 3 Skills\n1. **Distributed Systems & Financial Architecture:** Proven experience building payment webhook reconciliation pipelines (Stripe) and scaling distributed microservices to handle 50,000 ledger transactions/day at 99.95% uptime.\n2. **Performance & Cost Optimization:** Strong track record of deep system tuning, demonstrated by a >90% reduction in API p99 latency (420ms to 38ms) and $120,000 in annualized infrastructure savings via query optimization.\n3. **Technical Leadership & Engineering Rigor:** Experience leading a team of 6 engineers while enforcing high code quality standards (94% automated unit test coverage).\n\n---\n\n#### 3 Difficult Project-Based Interview Questions\n\n**1. On Latency & Database Optimization:**\n> *\"You reduced API p99 latency from 420ms to 38ms and saved $120,000 annually through query optimization. Walk me through the exact profiling tools and methodology you used to isolate the bottlenecks. What specific architectural or database-level trade-offs did you have to make (e.g., denormalization, caching invalidation complexities, or read-replica lag) to achieve that 10x improvement?\"*\n\n**2. On Distributed Systems & Financial Integrity:**\n> *\"Between your time at Stripe and scaling Finova to 50,000 ledger transactions per day, you\u2019ve dealt heavily with payment reconciliation. How did you design your reconciliation pipelines to guarantee idempotency, handle out-of-order webhook deliveries, and recover from partial network failures without causing ledger discrepancies?\"*\n\n**3. On Leadership & Testing Strategy:**\n> *\"Leading a team of 6 engineers while maintaining 94% unit test coverage is a significant feat. How did you enforce that level of rigor without bottlenecking feature velocity? Additionally, tell me about a production bug or outage that occurred **despite** having 94% unit test coverage, and how you adapted your testing strategy (e.g., integration, contract, or chaos testing) as a result.\"*"
+}
