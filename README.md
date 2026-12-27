@@ -1,6 +1,6 @@
 # ProveYours
 
-ProveYours is an evidence-based technical interview preparation and skill-auditing platform that extracts structured factual claims from a candidate's resume PDF, verifies them deterministically against public GitHub repositories for the provided username, conducts a targeted multi-turn mock interview focused on unverified gaps and concrete repository artifacts, and produces a grounded scorecard combining the audit and interview transcript.
+ProveYours is an evidence-based technical interview preparation and skill-auditing platform that extracts structured factual claims from a candidate's resume PDF, verifies them against public GitHub repositories using an LLM judge constrained by deterministic code validators for the provided username, conducts a targeted multi-turn mock interview focused on unverified gaps and concrete repository artifacts, and produces a grounded scorecard combining the audit and interview transcript.
 
 ---
 
@@ -121,7 +121,9 @@ Measured usage from `eval/results.json` (`gemini-4-hydrogen`):
 ## AI Usage Disclosure
 
 - **Models used inside the product**: Google Gemini via the `google-genai` SDK (`backend/ai.py`), configured for `gemini-4-hydrogen` (with low `thinking_budget`: `128` for chat, `256` for extraction, `384` for audit/plan, `512` for reports) and fallback to `gemini-3.5-flash-lite`.
-- **AI tools used to build the project**: Built by Akshat Pratap using Cline (AI coding agent) for architecture, code implementation, Playwright browser verification, and synthetic evaluation generation (`eval/`).
+- **AI tools used to build the project**: Built by Akshat Pratap using:
+  - **Chat assistant (Claude)**: Helped with high-level architecture planning, prompt engineering, and writing audit/validation logic.
+  - **Coding Agent (Cline)**: Used Gemini models to write, test, execute, and verify code implementations, unit tests, and Playwright browser walkthroughs across the monorepo. for architecture, code implementation, Playwright browser verification, and synthetic evaluation generation (`eval/`).
 
 ---
 
@@ -146,7 +148,8 @@ Measured usage from `eval/results.json` (`gemini-4-hydrogen`):
    pip install -r backend/requirements.txt
    # Populate backend/.env from .env.example, then run:
    uvicorn backend.main:app --reload --port 8000
-   ```
+   `
+   *(Note: Running uvicorn main:app directly from inside ackend/ fails with ModuleNotFoundError: No module named 'backend' because package imports assume execution from the repo root).*``
 3. Run unit tests (`4` tests in `backend/tests/test_foundation.py`):
    ```bash
    python -m pytest -v backend/tests/test_foundation.py
