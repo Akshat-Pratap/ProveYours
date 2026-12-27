@@ -70,6 +70,7 @@ create table if not exists turns (
     role text not null, -- user, model
     content text not null,
     turn_order integer not null,
+    model_used text,
     created_at timestamptz not null default now()
 );
 
@@ -80,6 +81,7 @@ create table if not exists reports (
     session_id uuid references interview_sessions(id) on delete set null,
     title text not null,
     overall_score integer not null,
+    model_used text,
     content jsonb not null,
     created_at timestamptz not null default now()
 );

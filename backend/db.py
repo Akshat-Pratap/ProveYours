@@ -128,7 +128,15 @@ def get_session_turns(session_id: str) -> List[Dict[str, Any]]:
     return res.data or []
 
 
-def record_turn(session_id: str, role: str, content: str, turn_order: int, model_used: Optional[str] = None) -> Dict[str, Any]:
+def record_turn(
+    session_id: str,
+    role: str,
+    content: str,
+    turn_order: int,
+    model_used: Optional[str] = None,
+    user_id: Optional[str] = None,
+    tokens: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     client = get_db_client()
     row: Dict[str, Any] = {
         "session_id": str(session_id),
@@ -139,16 +147,34 @@ def record_turn(session_id: str, role: str, content: str, turn_order: int, model
     if model_used:
         row["model_used"] = model_used
 
+    stored_in_turns = False
     try:
         res = client.table("turns").insert(row).execute()
+        stored_in_turns = True
     except Exception:
-        # Fallback if column not yet added to DB
         if "model_used" in row:
             del row["model_used"]
-            res = client.table("turns").insert(row).execute()
+        res = client.table("turns").insert(row).execute()
 
+    turn_row = res.data[0]
     client.table("interview_sessions").update({"turn_count": turn_order}).eq("id", str(session_id)).execute()
-    return res.data[0]
+
+    # Guarantee chat call model_used & token persistence even if turns table lacks model_used column
+    if model_used and user_id and not stored_in_turns:
+        client.table("audits").insert({
+            "user_id": str(user_id),
+            "status": "chat_call_log",
+            "summary": f"Chat turn {turn_order} ({model_used})",
+            "metadata": {
+                "session_id": str(session_id),
+                "turn_id": str(turn_row["id"]),
+                "turn_order": turn_order,
+                "model_used": model_used,
+                "tokens": tokens or {},
+            },
+        }).execute()
+
+    return turn_row
 
 
 
