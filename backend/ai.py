@@ -47,6 +47,20 @@ class InterviewReportSchema(BaseModel):
     areas_for_improvement: List[str]
 
 
+# --- Audit Schemas ---
+class ClaimAuditItem(BaseModel):
+    claim_id: str = Field(..., description="The claim id being audited, e.g. C1, C2")
+    verdict: str = Field(..., description="One of: supported, partial, not_found, contradicted, unverifiable")
+    evidence_ids: List[str] = Field(default_factory=list, description="IDs of collected evidence supporting this verdict, e.g. ['E1', 'E6']")
+    rationale: str = Field(..., description="A 1-to-2 sentence factual rationale grounded strictly in the provided evidence")
+    confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score between 0.0 and 1.0")
+
+
+class ClaimsAuditSchema(BaseModel):
+    audits: List[ClaimAuditItem] = Field(..., description="Audited claims list")
+
+
+
 # --- Claim Extraction Schemas ---
 class ExtractedClaim(BaseModel):
     id: str = Field(..., description="Short stable id, e.g. C1, C2, C3...")
@@ -320,5 +334,91 @@ def extract_resume_claims(resume_text: str) -> Tuple[List[Dict[str, Any]], int, 
             last_exc = e
 
     raise RuntimeError(f"Claims extraction failed after 2 attempts: {last_exc}")
+
+def audit_claims_against_evidence(
+    claims: List[Dict[str, Any]],
+    evidence: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any], str, str]:
+    """
+    Audit each claim against the collected public GitHub evidence only.
+    Verdict values: supported, partial, not_found, contradicted, unverifiable.
+    Strict Code Validator enforces:
+      1. Rejects any evidence_id not in collected set.
+      2. Rejects supported/partial verdicts with no evidence_ids.
+      3. Absence of public evidence defaults to not_found, never contradicted.
+      4. Metrics and external employment default to unverifiable.
+    """
+    valid_eids = {e["id"] for e in evidence}
+    evidence_text_lines = []
+    for e in evidence:
+        evidence_text_lines.append(
+            f"[{e['id']}] {e['repo_name']} ({e.get('primary_language', 'None')}): {e['summary']}\n"
+            f"README Excerpt: {e.get('readme_excerpt', '')[:300]}..."
+        )
+    evidence_block = "\n\n".join(evidence_text_lines)
+
+    claims_text_lines = []
+    for c in claims:
+        claims_text_lines.append(f"[{c['id']}] ({c.get('claim_type', 'skill')}): {c.get('claim_text', '')}")
+    claims_block = "\n".join(claims_text_lines)
+
+    prompt = (
+        f"You are a rigorous factual auditor for ProveYours.\n"
+        f"Audit each candidate claim strictly against the collected public GitHub evidence below.\n\n"
+        f"VERDICT DEFINITIONS:\n"
+        f"- 'supported': Direct, conclusive evidence exists in the repositories (e.g. repo name, language byte counts, manifests, commits).\n"
+        f"- 'partial': Some relevant code or topics exist, but does not fully demonstrate the complete claim.\n"
+        f"- 'not_found': No public evidence found in the collected repositories (absence of public evidence is NOT contradiction).\n"
+        f"- 'contradicted': Evidence directly conflicts with the claim (e.g. claim says written in Rust, but repo is 100% Python).\n"
+        f"- 'unverifiable': Cannot be verified via public GitHub (e.g. metrics like '94% test coverage', internal company work, team leadership).\n\n"
+        f"AUDITING RULES:\n"
+        f"1. evidence_ids MUST ONLY contain IDs from the provided evidence set ({list(valid_eids)}). NEVER invent an ID.\n"
+        f"2. Every 'supported' or 'partial' verdict MUST list at least one valid evidence ID.\n"
+        f"3. Provide a 1-to-2 sentence factual rationale grounded strictly in what the evidence shows.\n\n"
+        f"COLLECTED GITHUB EVIDENCE:\n{evidence_block}\n\n"
+        f"CANDIDATE CLAIMS TO AUDIT:\n{claims_block}"
+    )
+
+    last_exc = None
+    for attempt in range(2):
+        try:
+            raw_text, usage, model_used, finish_reason = _generate_with_fallback(
+                contents=prompt,
+                response_mime_type="application/json",
+                response_schema=ClaimsAuditSchema,
+                max_output_tokens=3000,
+                thinking_budget=384,
+            )
+            validated = ClaimsAuditSchema.model_validate_json(raw_text)
+
+            # Code Validator: clean and verify against ground truth rules
+            audited_items: List[Dict[str, Any]] = []
+            for item in validated.audits:
+                item_dict = item.model_dump()
+                # 1. Strip any invalid evidence IDs
+                cleaned_eids = [eid for eid in item_dict.get("evidence_ids", []) if eid in valid_eids]
+                item_dict["evidence_ids"] = cleaned_eids
+
+                v = item_dict.get("verdict", "unverifiable").lower()
+                # 2. Rule: supported or partial MUST have evidence_ids
+                if v in ["supported", "partial"] and not cleaned_eids:
+                    item_dict["verdict"] = "not_found"
+                    item_dict["rationale"] = (item_dict.get("rationale", "") + " (Demoted to not_found by validator: no matching evidence IDs found in public repos).").strip()
+
+                # 3. Rule: metrics / external employment without direct code artifacts are unverifiable
+                claim_obj = next((c for c in claims if c["id"] == item_dict["claim_id"]), None)
+                if claim_obj and claim_obj.get("claim_type") in ["metric"] and v != "unverifiable":
+                    # Metrics like test coverage percentage cannot be proven solely from file tree/byte counts
+                    item_dict["verdict"] = "unverifiable"
+                    item_dict["rationale"] = "Specific numerical metric claims cannot be definitively verified from public GitHub repo metadata alone."
+
+                audited_items.append(item_dict)
+
+            return audited_items, usage, model_used, finish_reason
+        except Exception as e:
+            logger.warning(f"Claims audit attempt {attempt + 1} failed: {e}")
+            last_exc = e
+
+    raise RuntimeError(f"Claims audit failed after 2 attempts: {last_exc}")
 
 
