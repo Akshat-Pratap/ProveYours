@@ -29,16 +29,8 @@
 - 2026-12-26: Implemented extract_resume_claims in backend/ai.py extracting up to 15 structured claims (skills, projects, achievements, metrics, experiences) validated against verbatim resume snippets and excluding contact details.
 - 2026-12-26: Added code validation to verify that every source_snippet exists in the resume text, dropping or repairing invalid snippets and storing structured claims in the claims table.
 - 2026-12-26: Implemented audit_claims_against_evidence in backend/ai.py auditing claims strictly against public GitHub evidence with 5 distinct verdicts (supported, partial, not_found, contradicted, unverifiable).
-- 2026-12-26: Added code validator enforcing that supported/partial verdicts cite only existing evidence IDs, unevidenced claims demote to not_found, and numerical metrics/offline employment classify as unverifiable.
-
-
-
-
-
-
-
-
-
-
-
-- 2026-12-26: Created backend/.env template and synchronized .env.example with SUPABASE_URL, SUPABASE_SERVICE_KEY, JWT_SECRET, GEMINI_API_KEY, MODEL_NAME, and ALLOWED_ORIGINS.
+- 2026-12-26: Added code validator enforcing that supported/partial verdicts cite only existing evidence IDs, unevidenced claims demote to not_found, and numerical metrics/offline employment classify as unverifiable; validator retries once on error before marking unverifiable.
+- 2026-12-26: Built sequential auditor pipeline in backend/auditor.py orchestrating claim extraction, 24h cached GitHub evidence collection, auditing, 6-question interview plan generation, and resume-only fallback labeling claims unverified.
+- 2026-12-26: Updated /api/chat and /api/analyze_interview to use the stored 6-question interview plan (citing real repo/file names) and generate grounded scorecards with claims_summary.
+- 2026-12-26: Added GET /api/audit/latest and updated format_user_response to return latest_audit for persistent frontend rendering.
+- 2026-12-26: Created backend/.env template and synchronized .env.example with SUPABASE_URL, SUPABASE_SERVICE_KEY, JWT_SECRET, GEMINI_API_KEY, MODEL_NAME, ALLOWED_ORIGINS, and GITHUB_TOKEN.

@@ -1,4 +1,6 @@
 import os
+import json
+
 import logging
 from typing import Optional, List, Dict, Any, Tuple
 from google import genai
@@ -39,12 +41,34 @@ class ReportMetrics(BaseModel):
     confidence: int = Field(..., ge=0, le=100)
 
 
+class ClaimSummaryItem(BaseModel):
+    claim_id: str
+    claim_text: str
+    audit_verdict: str
+    interview_findings: str
+
+
 class InterviewReportSchema(BaseModel):
     overall_score: int = Field(..., ge=0, le=100)
     metrics: ReportMetrics
     overall_impression: str
     detailed_analysis: str
     areas_for_improvement: List[str]
+    claims_summary: List[ClaimSummaryItem] = Field(default_factory=list, description="Summary of each claim with audit verdict and interview findings")
+
+
+
+# --- Interview Plan Schemas ---
+class PlannedQuestion(BaseModel):
+    category: str = Field(..., description="One of: gap_not_found_or_partial, deep_dive_supported, unverifiable_or_contradicted, fundamentals")
+    target_claim_id: Optional[str] = Field(None, description="The claim id targeted, e.g. C1")
+    target_repo_or_file: Optional[str] = Field(None, description="Specific repository or file cited by name, e.g. 'Finova'")
+    question: str = Field(..., description="The interview question text to ask the candidate")
+
+
+class InterviewPlanSchema(BaseModel):
+    questions: List[PlannedQuestion] = Field(..., description="Exactly 6 planned interview questions")
+
 
 
 # --- Audit Schemas ---
@@ -204,12 +228,30 @@ def generate_resume_blueprint(resume_text: str) -> Tuple[str, Dict[str, Any], st
 
 
 def generate_chat_reply(
-    blueprint: str, turns: List[Dict[str, Any]], new_user_message: str
+    blueprint: str,
+    turns: List[Dict[str, Any]],
+    new_user_message: str,
+    interview_plan: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[str, Dict[str, Any], str, str]:
+    plan_text = ""
+    if interview_plan:
+        plan_lines = []
+        for idx, p in enumerate(interview_plan, 1):
+            repo_hint = f" [Cite repo/file: {p.get('target_repo_or_file')}]" if p.get("target_repo_or_file") else ""
+            plan_lines.append(f"{idx}. ({p.get('category', 'general')}){repo_hint}: {p.get('question')}")
+        plan_text = (
+            "\n\nSTRUCTURED INTERVIEW PLAN (Progress through these 6 questions across the interview. "
+            "Adapt follow-ups to the candidate's last answer: if vague, ask for specific implementation details before moving on. "
+            "When discussing projects, cite the real repository or file name naturally—NEVER say internal IDs like E1 or C1. "
+            "Always finish with a complete sentence):\n"
+            + "\n".join(plan_lines)
+        )
+
     system_prompt = (
         f"{INTERVIEW_BASE_PROMPT}\n\n"
         f"CANDIDATE BLUEPRINT (Use this to guide your questions):\n"
         f"{blueprint or 'No specific background provided.'}"
+        f"{plan_text}"
     )
 
     contents: List[types.Content] = []
@@ -228,25 +270,36 @@ def generate_chat_reply(
         )
     )
 
-    # Allow 1000 output tokens so thinking budget doesn't truncate the reply
     return _generate_with_fallback(
         contents=contents,
         system_instruction=system_prompt,
         max_output_tokens=1000,
-        thinking_budget=128,  # low thinking level for spoken conversational flow
+        thinking_budget=128,
     )
 
 
-def generate_interview_report(transcript: str) -> Tuple[InterviewReportSchema, Dict[str, Any], str, str]:
+def generate_interview_report(
+    transcript: str,
+    audit_results: Optional[List[Dict[str, Any]]] = None,
+    claims: Optional[List[Dict[str, Any]]] = None,
+) -> Tuple[InterviewReportSchema, Dict[str, Any], str, str]:
+    audit_block = ""
+    if audit_results:
+        audit_block = f"\n\nAUDIT RESULTS FOR CLAIMS:\n{json.dumps(audit_results, indent=2)}"
+    if claims:
+        audit_block += f"\n\nORIGINAL CANDIDATE CLAIMS:\n{json.dumps(claims, indent=2)}"
+
     prompt = (
         f"You are an expert technical interviewer and auditor for ProveYours.\n"
-        f"Analyze this mock interview transcript with STRICT GROUNDING in candidate answers.\n\n"
+        f"Analyze this mock interview transcript combined with the audit findings below with STRICT GROUNDING in candidate answers.\n\n"
         f"GROUNDING & EVALUATION RULES:\n"
-        f"1. STRICT FACTUAL ACCURACY: Every claim in 'detailed_analysis' and 'overall_impression' MUST cite or be directly supported by something the candidate specifically stated in the transcript.\n"
+        f"1. STRICT FACTUAL ACCURACY: Every claim in 'detailed_analysis' and 'overall_impression' MUST cite or be directly supported by something the candidate specifically stated in the transcript or in the audit.\n"
         f"2. DO NOT HALLUCINATE OR CREDIT UNMENTIONED TOPICS: If a candidate did not explicitly mention a concept, protocol, library, or technique, you MUST NOT claim they explained it or know it.\n"
         f"3. UNADDRESSED TOPICS ARE GAPS: Any question or aspect asked by the interviewer that the candidate failed to address or answer must be classified as an unaddressed gap in 'areas_for_improvement' or critique, NEVER credited.\n"
-        f"4. SCORING INTEGRITY: Calibrate overall_score and metrics strictly based on what was actually said, not inferred.\n\n"
+        f"4. CLAIMS SUMMARY: Populate 'claims_summary' for each audited claim: specify claim_id, claim_text, audit_verdict, and a concise summary of 'interview_findings' (whether candidate verified, clarified, or failed to address it during the interview).\n"
+        f"5. SCORING INTEGRITY: Calibrate overall_score and metrics strictly based on what was actually said, not inferred.\n\n"
         f"TRANSCRIPT:\n{transcript}"
+        f"{audit_block}"
     )
     last_exc = None
     for attempt in range(2):
@@ -255,7 +308,7 @@ def generate_interview_report(transcript: str) -> Tuple[InterviewReportSchema, D
                 contents=prompt,
                 response_mime_type="application/json",
                 response_schema=InterviewReportSchema,
-                max_output_tokens=2000,
+                max_output_tokens=2800,
                 thinking_budget=512,
             )
             validated = InterviewReportSchema.model_validate_json(raw_text)
@@ -265,6 +318,7 @@ def generate_interview_report(transcript: str) -> Tuple[InterviewReportSchema, D
             last_exc = e
 
     raise RuntimeError(f"Report analysis failed after 2 attempts: {last_exc}")
+
 
 def extract_resume_claims(resume_text: str) -> Tuple[List[Dict[str, Any]], int, Dict[str, Any], str, str]:
     """
@@ -349,18 +403,22 @@ def audit_claims_against_evidence(
       4. Metrics and external employment default to unverifiable.
     """
     valid_eids = {e["id"] for e in evidence}
+    valid_verdicts = {"supported", "partial", "not_found", "contradicted", "unverifiable"}
     evidence_text_lines = []
     for e in evidence:
+        files_hint = ", ".join((e.get("top_level_files") or [])[:10])
+        manifests_hint = ", ".join((e.get("notable_files", {}).get("manifests") or [])[:5])
         evidence_text_lines.append(
             f"[{e['id']}] {e['repo_name']} ({e.get('primary_language', 'None')}): {e['summary']}\n"
-            f"README Excerpt: {e.get('readme_excerpt', '')[:300]}..."
+            f"Top-level files: {files_hint} | Manifests: {manifests_hint}\n"
+            f"README Excerpt: {e.get('readme_excerpt', '')[:400]}..."
         )
     evidence_block = "\n\n".join(evidence_text_lines)
 
-    claims_text_lines = []
-    for c in claims:
-        claims_text_lines.append(f"[{c['id']}] ({c.get('claim_type', 'skill')}): {c.get('claim_text', '')}")
-    claims_block = "\n".join(claims_text_lines)
+    claims_block = "\n".join(
+        f"[{c['id']}] ({c.get('claim_type', 'skill')}): {c.get('claim_text', '')}"
+        for c in claims
+    )
 
     prompt = (
         f"You are a rigorous factual auditor for ProveYours.\n"
@@ -370,16 +428,21 @@ def audit_claims_against_evidence(
         f"- 'partial': Some relevant code or topics exist, but does not fully demonstrate the complete claim.\n"
         f"- 'not_found': No public evidence found in the collected repositories (absence of public evidence is NOT contradiction).\n"
         f"- 'contradicted': Evidence directly conflicts with the claim (e.g. claim says written in Rust, but repo is 100% Python).\n"
-        f"- 'unverifiable': Cannot be verified via public GitHub (e.g. metrics like '94% test coverage', internal company work, team leadership).\n\n"
+        f"- 'unverifiable': Cannot be verified via public GitHub (e.g. metrics like '94% test coverage', employer/company claims, private work).\n\n"
         f"AUDITING RULES:\n"
-        f"1. evidence_ids MUST ONLY contain IDs from the provided evidence set ({list(valid_eids)}). NEVER invent an ID.\n"
+        f"1. evidence_ids MUST ONLY contain IDs from {sorted(list(valid_eids))}. NEVER invent an ID.\n"
         f"2. Every 'supported' or 'partial' verdict MUST list at least one valid evidence ID.\n"
-        f"3. Provide a 1-to-2 sentence factual rationale grounded strictly in what the evidence shows.\n\n"
+        f"3. Metrics and employment claims without public artifacts MUST be 'unverifiable'.\n"
+        f"4. Provide a 1-to-2 sentence factual rationale grounded strictly in what the evidence shows.\n\n"
         f"COLLECTED GITHUB EVIDENCE:\n{evidence_block}\n\n"
         f"CANDIDATE CLAIMS TO AUDIT:\n{claims_block}"
     )
 
+    total_usage = {"input_tokens": 0, "output_tokens": 0, "thoughts_tokens": 0, "total_tokens": 0}
+    model_used = MODEL_NAME
+    finish_reason = "STOP"
     last_exc = None
+
     for attempt in range(2):
         try:
             raw_text, usage, model_used, finish_reason = _generate_with_fallback(
@@ -389,36 +452,142 @@ def audit_claims_against_evidence(
                 max_output_tokens=3000,
                 thinking_budget=384,
             )
+            for k in total_usage:
+                total_usage[k] += usage.get(k, 0)
+
             validated = ClaimsAuditSchema.model_validate_json(raw_text)
 
-            # Code Validator: clean and verify against ground truth rules
-            audited_items: List[Dict[str, Any]] = []
+            needs_retry = False
+            for item in validated.audits:
+                eids = item.evidence_ids or []
+                v = (item.verdict or "").lower().strip()
+                if v not in valid_verdicts or any(eid not in valid_eids for eid in eids):
+                    needs_retry = True
+                    break
+                if v in ("supported", "partial") and not eids:
+                    needs_retry = True
+                    break
+
+            if needs_retry and attempt == 0:
+                logger.warning("Audit validator rejected output on attempt 1; retrying once.")
+                continue
+
+            audited_by_id: Dict[str, Dict[str, Any]] = {}
             for item in validated.audits:
                 item_dict = item.model_dump()
-                # 1. Strip any invalid evidence IDs
-                cleaned_eids = [eid for eid in item_dict.get("evidence_ids", []) if eid in valid_eids]
+                raw_eids = item_dict.get("evidence_ids", [])
+                invalid_eids = [eid for eid in raw_eids if eid not in valid_eids]
+                cleaned_eids = [eid for eid in raw_eids if eid in valid_eids]
                 item_dict["evidence_ids"] = cleaned_eids
 
-                v = item_dict.get("verdict", "unverifiable").lower()
-                # 2. Rule: supported or partial MUST have evidence_ids
-                if v in ["supported", "partial"] and not cleaned_eids:
-                    item_dict["verdict"] = "not_found"
-                    item_dict["rationale"] = (item_dict.get("rationale", "") + " (Demoted to not_found by validator: no matching evidence IDs found in public repos).").strip()
+                v = (item_dict.get("verdict") or "unverifiable").lower().strip()
+                if v not in valid_verdicts or invalid_eids or (v in ("supported", "partial") and not cleaned_eids):
+                    v = "unverifiable"
+                    item_dict["evidence_ids"] = []
+                    item_dict["rationale"] = (item_dict.get("rationale", "") + " (Marked unverifiable by validator: invalid evidence ID or missing evidence).").strip()
 
-                # 3. Rule: metrics / external employment without direct code artifacts are unverifiable
+                if v in ("not_found", "unverifiable"):
+                    item_dict["evidence_ids"] = []
+
                 claim_obj = next((c for c in claims if c["id"] == item_dict["claim_id"]), None)
-                if claim_obj and claim_obj.get("claim_type") in ["metric"] and v != "unverifiable":
-                    # Metrics like test coverage percentage cannot be proven solely from file tree/byte counts
-                    item_dict["verdict"] = "unverifiable"
+                if claim_obj and claim_obj.get("claim_type") == "metric" and v != "unverifiable":
+                    v = "unverifiable"
+                    item_dict["evidence_ids"] = []
                     item_dict["rationale"] = "Specific numerical metric claims cannot be definitively verified from public GitHub repo metadata alone."
 
-                audited_items.append(item_dict)
+                item_dict["verdict"] = v
+                audited_by_id[item_dict["claim_id"]] = item_dict
 
-            return audited_items, usage, model_used, finish_reason
+            final_audits = [
+                audited_by_id.get(c["id"], {
+                    "claim_id": c["id"],
+                    "verdict": "unverifiable",
+                    "evidence_ids": [],
+                    "rationale": "Marked unverifiable by validator: omitted from model output.",
+                    "confidence": 0.0,
+                })
+                for c in claims
+            ]
+            return final_audits, total_usage, model_used, finish_reason
         except Exception as e:
             logger.warning(f"Claims audit attempt {attempt + 1} failed: {e}")
             last_exc = e
 
-    raise RuntimeError(f"Claims audit failed after 2 attempts: {last_exc}")
+    logger.error(f"Claims audit failed after retry ({last_exc}); marking all claims unverifiable.")
+    fallback_audits = [
+        {
+            "claim_id": c["id"],
+            "verdict": "unverifiable",
+            "evidence_ids": [],
+            "rationale": "Marked unverifiable by validator after audit schema/validation failure.",
+            "confidence": 0.0,
+        }
+        for c in claims
+    ]
+    return fallback_audits, total_usage, model_used, finish_reason
+def generate_interview_plan(
+    claims: List[Dict[str, Any]],
+    audits: List[Dict[str, Any]],
+    evidence: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any], str, str]:
+    """
+    Generate an interview plan of 6 targeted questions based on the audit:
+      - Two questions on not_found or partial claims (gap exploration).
+      - Two deep dive questions into supported claims citing real repos/files by name (not ID).
+      - One question on any contradicted or unverifiable claim.
+      - One fundamentals question related to the strongest evidenced skill.
+    If evidence is empty (resume-only fallback), builds 6 targeted questions from claims alone.
+    """
+    if not evidence:
+        prompt = (
+            f"You are the Lead Technical Interviewer for ProveYours.\n"
+            f"Public GitHub evidence is unavailable for this candidate. Create a resume-only interview plan of EXACTLY 6 structured questions based on their extracted claims.\n"
+            f"Include 4 technical project/architecture deep-dives on their claims, 1 question probing metric/experience claims, and 1 engineering fundamentals question.\n\n"
+            f"CANDIDATE CLAIMS:\n{json.dumps(claims, indent=2)}"
+        )
+    else:
+        ev_summary = [
+            {
+                "id": e["id"],
+                "repo": e["repo_name"],
+                "lang": e.get("primary_language", ""),
+                "top_files": (e.get("top_level_files") or [])[:10],
+                "manifests": (e.get("notable_files", {}).get("manifests") or [])[:5],
+            }
+            for e in evidence
+        ]
+        evidence_names = [e["repo_name"] for e in evidence]
+        prompt = (
+            f"You are the Lead Technical Interviewer for ProveYours.\n"
+            f"Create an interview plan of EXACTLY 6 structured questions based on the candidate's audit results.\n\n"
+            f"QUESTION DISTRIBUTION REQUIREMENTS:\n"
+            f"1. Exactly TWO questions exploring 'not_found' or 'partial' claims (addressing gaps).\n"
+            f"2. Exactly TWO deep-dive questions targeting 'supported' claims that EXPLICITLY CITE a specific repository or file by name from this list: {evidence_names} (or files in top_files/manifests). NEVER refer to evidence by ID like E1 or E6.\n"
+            f"3. Exactly ONE question addressing a 'contradicted' or 'unverifiable' claim.\n"
+            f"4. Exactly ONE question on engineering fundamentals related to their strongest evidenced skill.\n\n"
+            f"AUDITED CLAIMS:\n{json.dumps(audits, indent=2)}\n\n"
+            f"ALL CANDIDATE CLAIMS:\n{json.dumps(claims, indent=2)}\n\n"
+            f"COLLECTED EVIDENCE SUMMARY:\n{json.dumps(ev_summary, indent=2)}"
+        )
+
+    last_exc = None
+    for attempt in range(2):
+        try:
+            raw_text, usage, model_used, finish_reason = _generate_with_fallback(
+                contents=prompt,
+                response_mime_type="application/json",
+                response_schema=InterviewPlanSchema,
+                max_output_tokens=2500,
+                thinking_budget=384,
+            )
+            validated = InterviewPlanSchema.model_validate_json(raw_text)
+            plan_items = [q.model_dump() for q in validated.questions[:6]]
+            return plan_items, usage, model_used, finish_reason
+        except Exception as e:
+            logger.warning(f"Interview plan generation attempt {attempt + 1} failed: {e}")
+            last_exc = e
+
+    raise RuntimeError(f"Interview plan generation failed after 2 attempts: {last_exc}")
+
 
 

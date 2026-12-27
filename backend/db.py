@@ -287,6 +287,67 @@ def store_claims(user_id: str, claims: List[Dict[str, Any]]) -> List[Dict[str, A
     res = client.table("claims").insert(rows).execute()
     return res.data or []
 
+def replace_user_claims(user_id: str, claims: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Replace all stored claims for user_id and return inserted DB rows."""
+    client = get_db_client()
+    client.table("claims").delete().eq("user_id", str(user_id)).execute()
+    if not claims:
+        return []
+    return store_claims(user_id, claims)
+
+
+def save_completed_audit(
+    user_id: str,
+    github_username: str,
+    is_own_github: bool,
+    github_status: str,
+    github_warning: Optional[str],
+    claims: List[Dict[str, Any]],
+    evidence: List[Dict[str, Any]],
+    audits: List[Dict[str, Any]],
+    interview_plan: List[Dict[str, Any]],
+    token_usage: Dict[str, Any],
+    score: int,
+    summary: str,
+) -> Dict[str, Any]:
+    client = get_db_client()
+    row = {
+        "user_id": str(user_id),
+        "status": "completed",
+        "score": score,
+        "summary": summary,
+        "completed_at": datetime.now(timezone.utc).isoformat(),
+        "metadata": {
+            "github_username": github_username,
+            "is_own_github": is_own_github,
+            "github_status": github_status,
+            "github_warning": github_warning,
+            "claims": claims,
+            "evidence": evidence,
+            "audits": audits,
+            "interview_plan": interview_plan,
+            "token_usage": token_usage,
+        },
+    }
+    res = client.table("audits").insert(row).execute()
+    return res.data[0]
+
+
+def get_latest_completed_audit(user_id: str) -> Optional[Dict[str, Any]]:
+    client = get_db_client()
+    res = (
+        client.table("audits")
+        .select("*")
+        .eq("user_id", str(user_id))
+        .eq("status", "completed")
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return res.data[0] if res.data else None
+
+
+
 
 
 def format_user_response(user_row: Dict[str, Any], reports: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -299,6 +360,24 @@ def format_user_response(user_row: Dict[str, Any], reports: Optional[List[Dict[s
         {"id": str(r["id"]), "title": r["title"], "content": r["content"]}
         for r in reports
     ]
+    latest_audit_row = get_latest_completed_audit(user_id)
+    latest_audit = None
+    if latest_audit_row:
+        meta = latest_audit_row.get("metadata", {})
+        latest_audit = {
+            "audit_id": str(latest_audit_row["id"]),
+            "score": latest_audit_row.get("score"),
+            "summary": latest_audit_row.get("summary", ""),
+            "github_username": meta.get("github_username", ""),
+            "is_own_github": meta.get("is_own_github", False),
+            "github_status": meta.get("github_status", "fallback_resume_only"),
+            "github_warning": meta.get("github_warning"),
+            "claims": meta.get("claims", []),
+            "evidence": meta.get("evidence", []),
+            "audits": meta.get("audits", []),
+            "interview_plan": meta.get("interview_plan", []),
+        }
+
     return {
         "id": user_id,
         "name": user_row.get("name", ""),
@@ -308,4 +387,5 @@ def format_user_response(user_row: Dict[str, Any], reports: Optional[List[Dict[s
         "job_preference": user_row.get("job_preference", ""),
         "blueprint": user_row.get("blueprint", ""),
         "reports": shaped_reports,
+        "latest_audit": latest_audit,
     }

@@ -4,12 +4,15 @@ import base64
 import logging
 import urllib.request
 import urllib.error
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
+load_dotenv()
 
 logger = logging.getLogger("proveyours.github")
 
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 GITHUB_API_BASE = "https://api.github.com"
 CACHE_DURATION_HOURS = 24
 
@@ -19,8 +22,9 @@ def _github_request(url: str) -> Tuple[Optional[Any], Optional[Dict[str, str]], 
         "User-Agent": "ProveYours-Auditor",
         "Accept": "application/vnd.github.v3+json",
     }
-    if GITHUB_TOKEN:
-        headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+    github_token = os.getenv("GITHUB_TOKEN")
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
 
     req = urllib.request.Request(url, headers=headers)
     try:
@@ -31,6 +35,7 @@ def _github_request(url: str) -> Tuple[Optional[Any], Optional[Dict[str, str]], 
             return data, resp_headers, None
     except urllib.error.HTTPError as he:
         reset_time = he.headers.get("X-RateLimit-Reset")
+        remaining = he.headers.get("X-RateLimit-Remaining")
         reset_msg = ""
         if reset_time:
             try:
@@ -41,7 +46,7 @@ def _github_request(url: str) -> Tuple[Optional[Any], Optional[Dict[str, str]], 
 
         if he.code == 404:
             return None, dict(he.headers), "GitHub user or resource not found."
-        elif he.code == 403 and "rate limit" in str(he.reason).lower():
+        elif he.code == 403 and (remaining == "0" or "rate limit" in str(he.reason).lower()):
             return None, dict(he.headers), f"GitHub API rate limit exceeded.{reset_msg}"
         elif he.code == 403:
             return None, dict(he.headers), f"GitHub API access forbidden: {he.reason}.{reset_msg}"
